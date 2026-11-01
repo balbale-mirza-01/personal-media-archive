@@ -6,8 +6,14 @@ import React, {
   useCallback,
   useRef,
 } from "react";
-import { loadDB, saveDB, resetDB, uid, emptyMediaDefaults } from "./store";
-import { seedData } from "./seedData";
+import {
+  loadDB,
+  saveDB,
+  resetDB,
+  uid,
+  emptyDb,
+  emptyMediaDefaults,
+} from "./store";
 import { getToken } from "@/api/client";
 import {
   mediaApi,
@@ -35,11 +41,11 @@ import {
 const StoreContext = createContext(null);
 
 // One-time migration for databases persisted before the Tags feature:
-// backfill tag_ids arrays and seed the default tag collection.
+// backfill tag_ids arrays and add an (empty) tag collection.
 function migrate(db) {
   let changed = false;
   if (!Array.isArray(db.tags)) {
-    db.tags = structuredClone(seedData.tags || []);
+    db.tags = [];
     changed = true;
   }
   for (const m of db.media || []) {
@@ -50,14 +56,6 @@ function migrate(db) {
   }
   return changed ? db : null;
 }
-
-const emptyDb = () => ({
-  media: [],
-  genres: [],
-  persons: [],
-  hardDrives: [],
-  tags: [],
-});
 
 export function StoreProvider({ children }) {
   const [db, setDb] = useState(() => {
@@ -647,17 +645,47 @@ export function StoreProvider({ children }) {
     [update],
   );
 
-  // ================= Reset / import / bulk import =================
-  const resetToSeed = useCallback(() => {
-    resetDB();
-    setDb(structuredClone(seedData));
-    setMode("local");
+  // ================= Sync / import / bulk import =================
+  // Pull the current data from the backend APIs and store it as the local
+  // (localStorage) version. This keeps the frontend connected to the backend:
+  // after syncing we stay in "api" mode, and the fresh copy is what the app
+  // falls back on if the backend ever becomes unreachable.
+  const syncLocalFromBackend = useCallback(async () => {
+    if (!getToken()) {
+      throw new Error("Backend not connected. Log in first, then sync.");
+    }
+    let snapshot;
+    try {
+      const [media, genres, tags, persons, drives] = await Promise.all([
+        mediaApi.list(),
+        genreApi.list(),
+        tagApi.list(),
+        personApi.list(),
+        driveApi.list(),
+      ]);
+      snapshot = {
+        media: media.map(mediaFromApi),
+        genres: genres.map(genreFromApi),
+        tags: tags.map(tagFromApi),
+        persons: persons.map(personFromApi),
+        hardDrives: drives.map(driveFromApi),
+      };
+    } catch (e) {
+      setSyncError(e?.message || "Backend unreachable");
+      throw e;
+    }
+    resetDB(); // drop any stale/seeded copy before writing the fresh snapshot
+    saveDB(snapshot);
+    setDb(snapshot);
+    setMode("api");
+    setSyncError(null);
+    return snapshot;
   }, []);
 
   const importData = useCallback((data) => {
     if (data && typeof data === "object") {
       setDb((prev) => {
-        const next = { ...emptyDb(), ...structuredClone(seedData), ...data };
+        const next = { ...emptyDb(), ...structuredClone(data) };
         return migrate(next) || next;
       });
       setMode("local");
@@ -756,7 +784,7 @@ export function StoreProvider({ children }) {
     bulkAddGenres,
     bulkMoveFiles,
     bulkImportMedia,
-    resetToSeed,
+    syncLocalFromBackend,
     importData,
   };
 

@@ -1,6 +1,17 @@
-import { seedData } from "./seedData";
-
 const DB_KEY = "mkbs_db_v1";
+
+// Empty local store shape — used when nothing has been persisted yet. The
+// real data lives in the backend; the local copy is only an offline cache
+// (see "Sync Local Copy With Backend" on the Settings page).
+export function emptyDb() {
+  return {
+    media: [],
+    genres: [],
+    persons: [],
+    hardDrives: [],
+    tags: [],
+  };
+}
 
 export function loadDB() {
   try {
@@ -9,7 +20,7 @@ export function loadDB() {
   } catch (e) {
     // ignore corrupt storage
   }
-  return structuredClone(seedData);
+  return emptyDb();
 }
 
 export function saveDB(db) {
@@ -101,119 +112,6 @@ export function parseFilename(filename) {
     quality: qualityMatch ? qualityMatch[1].toUpperCase() : null,
     source: sourceMatch ? sourceMatch[1] : null,
   };
-}
-
-// ---- Mock IMDb search ----
-const mockImdbPool = [
-  {
-    imdb_id: "tt1375666",
-    title: "Inception",
-    year: 2010,
-    type: "movie",
-    rating: 8.8,
-    genres: ["Action", "Sci-Fi", "Thriller"],
-    mpa: "PG-13",
-    runtime: 148,
-  },
-  {
-    imdb_id: "tt0816692",
-    title: "Interstellar",
-    year: 2014,
-    type: "movie",
-    rating: 8.7,
-    genres: ["Adventure", "Drama", "Sci-Fi"],
-    mpa: "PG-13",
-    runtime: 169,
-  },
-  {
-    imdb_id: "tt1160419",
-    title: "Dune: Part One",
-    year: 2021,
-    type: "movie",
-    rating: 8.0,
-    genres: ["Action", "Adventure", "Drama"],
-    mpa: "PG-13",
-    runtime: 155,
-  },
-  {
-    imdb_id: "tt5788792",
-    title: "One Battle After Another",
-    year: 2025,
-    type: "movie",
-    rating: 7.4,
-    genres: ["Action", "Crime", "Thriller"],
-    mpa: "R",
-    runtime: 141,
-  },
-  {
-    imdb_id: "tt5788792",
-    title: "The Marvelous Mrs. Maisel",
-    year: 2017,
-    type: "series",
-    rating: 8.7,
-    genres: ["Comedy", "Drama"],
-    mpa: "TV-MA",
-    runtime: 57,
-  },
-  {
-    imdb_id: "tt0903747",
-    title: "Breaking Bad",
-    year: 2008,
-    type: "series",
-    rating: 9.5,
-    genres: ["Crime", "Drama", "Thriller"],
-    mpa: "TV-MA",
-    runtime: 49,
-  },
-  {
-    imdb_id: "tt0468569",
-    title: "The Dark Knight",
-    year: 2008,
-    type: "movie",
-    rating: 9.0,
-    genres: ["Action", "Crime", "Drama"],
-    mpa: "PG-13",
-    runtime: 152,
-  },
-  {
-    imdb_id: "tt15398776",
-    title: "Oppenheimer",
-    year: 2023,
-    type: "movie",
-    rating: 8.3,
-    genres: ["Biography", "Drama", "History"],
-    mpa: "R",
-    runtime: 180,
-  },
-];
-
-export function mockImdbSearch(query, year) {
-  const q = (query || "").toLowerCase();
-  let results = mockImdbPool.filter(
-    (r) =>
-      r.title.toLowerCase().includes(q) || r.imdb_id.toLowerCase().includes(q),
-  );
-  if (year)
-    results = results.filter((r) =>
-      Math.abs(r.year - year) <= 1 || results.length <= 1
-        ? true
-        : r.year === year,
-    );
-  // if exact year match exists, prioritise it
-  if (year) {
-    const exact = results.filter((r) => r.year === year);
-    if (exact.length)
-      results = exact.concat(results.filter((r) => r.year !== year));
-  }
-  // de-dup by imdb_id
-  const seen = new Set();
-  return results.filter((r) =>
-    seen.has(r.imdb_id) ? false : (seen.add(r.imdb_id), true),
-  );
-}
-
-export function mockImdbDetails(imdb_id) {
-  return mockImdbPool.find((r) => r.imdb_id === imdb_id) || null;
 }
 
 // ---- Formatting helpers ----

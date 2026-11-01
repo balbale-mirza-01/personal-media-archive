@@ -46,12 +46,12 @@ export function Layout() {
           <h1 className="text-lg font-semibold text-foreground">{title}</h1>
           <div className="ml-auto flex items-center gap-3">
             {/* Data-source badge (Phase 7): API = Django DRF backend,
-                Local = offline localStorage demo store. */}
+                Local = offline localStorage cache (backend not connected). */}
             <span
               title={
                 mode === "api"
                   ? "Connected to the Django DRF backend"
-                  : "Running on the local demo store (backend not connected)"
+                  : "Running on the local cached copy (backend not connected)"
               }
               className={cn(
                 "hidden md:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
@@ -66,7 +66,7 @@ export function Layout() {
                 </>
               ) : (
                 <>
-                  <HardDriveDownload className="h-3.5 w-3.5" /> Local demo
+                  <HardDriveDownload className="h-3.5 w-3.5" /> Local cache
                 </>
               )}
             </span>

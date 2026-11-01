@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import {
   Upload,
-  RotateCcw,
+  RefreshCw,
   HardDrive,
   Plus,
   Trash2,
@@ -20,7 +20,8 @@ import { formatFileSize, driveUsedSpace } from "@/lib/store";
 export default function Settings() {
   const {
     db,
-    resetToSeed,
+    mode,
+    syncLocalFromBackend,
     importData,
     addHardDrive,
     updateHardDrive,
@@ -31,6 +32,7 @@ export default function Settings() {
   } = useStore();
   const fileRef = useRef(null);
   const [msg, setMsg] = useState(null);
+  const [syncing, setSyncing] = useState(false);
   const [editingHd, setEditingHd] = useState(null); // 'new' or hd object
   const [hdForm, setHdForm] = useState({
     label: "",
@@ -198,6 +200,27 @@ export default function Settings() {
     ) {
       deleteTag(t.id);
       flash(`Tag "#${t.name}" deleted.`);
+    }
+  };
+
+  // ---- Sync local copy with backend ----
+  const onSyncLocal = async () => {
+    if (
+      !confirm(
+        "Replace the local (browser) copy of your data with the current data from the backend?",
+      )
+    )
+      return;
+    setSyncing(true);
+    try {
+      const snapshot = await syncLocalFromBackend();
+      flash(
+        `Local copy updated from backend (${snapshot.media.length} titles synced).`,
+      );
+    } catch (e) {
+      flash(`Sync failed: ${e?.message || "backend unreachable"}`, "error");
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -429,17 +452,29 @@ export default function Settings() {
         <h3 className="font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-2 mb-1">
           <AlertTriangle className="h-5 w-5" /> Danger Zone
         </h3>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Reset all data back to the original mock seed. This cannot be undone.
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
+          Update the local (browser) copy of your data so it matches the current
+          data in the backend. The frontend stays connected to the backend APIs;
+          the refreshed copy is only what the app falls back on if the backend
+          becomes unreachable.
+        </p>
+        <p className="text-xs text-slate-400 dark:text-slate-500 mb-4">
+          {mode === "api"
+            ? "Connected to the backend — ready to sync."
+            : "Not connected to the backend right now. Log in first, then sync."}
         </p>
         <button
-          onClick={() =>
-            confirm("Reset all data to the original mock seed?") &&
-            resetToSeed()
+          onClick={onSyncLocal}
+          disabled={syncing || mode !== "api"}
+          title={
+            mode !== "api"
+              ? "Connect to the backend (log in) before syncing."
+              : undefined
           }
-          className="inline-flex items-center gap-2 rounded-lg border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 px-4 py-2 text-sm font-medium hover:bg-rose-100 dark:hover:bg-rose-800/30"
+          className="inline-flex items-center gap-2 rounded-lg border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 px-4 py-2 text-sm font-medium hover:bg-rose-100 dark:hover:bg-rose-800/30 disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <RotateCcw className="h-4 w-4" /> Reset to Mock Data
+          <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+          {syncing ? "Syncing…" : "Sync Local Copy With Backend"}
         </button>
       </section>
 

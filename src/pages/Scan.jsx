@@ -13,7 +13,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
-import { parseFilename, mockImdbSearch, uid } from "@/lib/store";
+import { parseFilename, uid } from "@/lib/store";
 import { scanApi } from "@/api/endpoints";
 import { getToken } from "@/api/client";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 const VIDEO_EXT = [".mkv", ".mp4"];
 const IMDB_ID_RE = /^tt\d{7,10}$/i;
 
+// Placeholder text only — shows the accepted line formats in the bulk textarea.
 const SAMPLE_BULK = [
   "tt10370710",
   "https://www.imdb.com/title/tt0133093/",
@@ -32,16 +33,39 @@ const SAMPLE_BULK = [
 // ---------- small presentational helpers ----------
 function StatusBadge({ status }) {
   const map = {
-    verified_id: ["Verified ID", "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"],
-    auto_matched: ["Auto Matched", "bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-400"],
-    needs_review: ["Needs Review", "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400"],
-    no_match: ["No Match", "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400"],
-    manual: ["Manual ID", "bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400"],
-    selected: ["Selected", "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400"],
+    verified_id: [
+      "Verified ID",
+      "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400",
+    ],
+    auto_matched: [
+      "Auto Matched",
+      "bg-teal-50 text-teal-600 dark:bg-teal-500/10 dark:text-teal-400",
+    ],
+    needs_review: [
+      "Needs Review",
+      "bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400",
+    ],
+    no_match: [
+      "No Match",
+      "bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400",
+    ],
+    manual: [
+      "Manual ID",
+      "bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400",
+    ],
+    selected: [
+      "Selected",
+      "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400",
+    ],
   };
   const [label, cls] = map[status] || ["—", "bg-slate-100 text-slate-500"];
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap", cls)}>
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap",
+        cls,
+      )}
+    >
       {label}
     </span>
   );
@@ -51,8 +75,16 @@ function ConfPill({ value }) {
   if (!value) return <span className="text-xs text-slate-400">—</span>;
   const pct = Math.round(value * 100);
   const tone =
-    pct >= 90 ? "text-emerald-600" : pct >= 60 ? "text-amber-600" : "text-rose-600";
-  return <span className={cn("text-xs font-semibold tabular-nums", tone)}>{pct}%</span>;
+    pct >= 90
+      ? "text-emerald-600"
+      : pct >= 60
+        ? "text-amber-600"
+        : "text-rose-600";
+  return (
+    <span className={cn("text-xs font-semibold tabular-nums", tone)}>
+      {pct}%
+    </span>
+  );
 }
 
 function fmtSize(bytes) {
@@ -73,9 +105,16 @@ function rowToMatch(r) {
   let status = "needs_review";
   let confirmed = false;
   let chosenId = r.imdb_id || "";
-  if (r.status === "verified_id") { status = "verified_id"; confirmed = true; }
-  else if (r.status === "auto_matched") { status = "auto_matched"; confirmed = true; }
-  else if (r.status === "no_match") { status = "no_match"; chosenId = ""; }
+  if (r.status === "verified_id") {
+    status = "verified_id";
+    confirmed = true;
+  } else if (r.status === "auto_matched") {
+    status = "auto_matched";
+    confirmed = true;
+  } else if (r.status === "no_match") {
+    status = "no_match";
+    chosenId = "";
+  }
   return {
     id: uid("mrow"),
     query: r.query || "",
@@ -92,37 +131,43 @@ function rowToMatch(r) {
   };
 }
 
-// Local (offline/demo) matcher used when no backend token is present.
+// Local (offline) matcher used when no backend token is present. It cannot
+// look titles up against IMDb offline, so verified IDs pass through and
+// everything else lands in "needs_review" for a manual IMDb id.
 function localMatchRow(line) {
   const parsed = parseFilename(line.split("/").pop());
   const idMatch = line.match(/\b(tt\d{7,10})\b/i);
   if (idMatch) {
-    const pool = mockImdbSearch("", null);
-    const hit = (pool || []).find((p) => p.imdb_id === idMatch[1]);
     return {
-      id: uid("mrow"), query: line, parsed_title: line.trim(), year: null,
-      kind: "imdb_id", files: [], status: "verified_id", confirmed: true,
-      confidence: 1, chosen_id: idMatch[1],
-      candidates: [{ imdb_id: idMatch[1], title: hit?.title || idMatch[1], year: hit?.year || null, type: hit?.type || "movie" }],
+      id: uid("mrow"),
+      query: line,
+      parsed_title: line.trim(),
+      year: null,
+      kind: "imdb_id",
+      files: [],
+      status: "verified_id",
+      confirmed: true,
+      confidence: 1,
+      chosen_id: idMatch[1],
+      candidates: [
+        { imdb_id: idMatch[1], title: idMatch[1], year: null, type: "movie" },
+      ],
       manual_id: "",
     };
   }
-  const res = mockImdbSearch(parsed.title, parsed.year).map((c) => ({
-    imdb_id: c.imdb_id, title: c.title, year: c.year, type: c.type,
-  }));
-  const best = res[0];
-  const exact =
-    best &&
-    best.title.toLowerCase().trim() === parsed.title.toLowerCase().trim() &&
-    (!parsed.year || !best.year || Math.abs(best.year - parsed.year) <= 1);
   return {
-    id: uid("mrow"), query: line, parsed_title: parsed.title, year: parsed.year,
-    kind: parsed.isSeries ? "episode" : "title", files: [],
-    status: best ? (exact ? "auto_matched" : "needs_review") : "no_match",
-    confirmed: Boolean(best && exact),
-    confidence: exact ? 1 : best ? 0.6 : 0,
-    chosen_id: exact ? best.imdb_id : "",
-    candidates: res, manual_id: "",
+    id: uid("mrow"),
+    query: line,
+    parsed_title: parsed.title,
+    year: parsed.year,
+    kind: parsed.isSeries ? "episode" : "title",
+    files: [],
+    status: "needs_review",
+    confirmed: false,
+    confidence: 0,
+    chosen_id: "",
+    candidates: [],
+    manual_id: "",
   };
 }
 
@@ -149,7 +194,10 @@ export default function Scan() {
   const [log, setLog] = useState([]);
 
   const appendLog = (msg) =>
-    setLog((l) => [...l, { id: uid("log"), msg, time: new Date().toLocaleTimeString() }]);
+    setLog((l) => [
+      ...l,
+      { id: uid("log"), msg, time: new Date().toLocaleTimeString() },
+    ]);
 
   const notify = (kind, msg) => {
     setNotice({ kind, msg });
@@ -181,8 +229,11 @@ export default function Scan() {
       setScannedFiles(videos);
       setScanSkipped(skipped);
       setScanning(false);
-      appendLog(`Folder scan: ${videos.length} video file(s), ${skipped} non-video skipped.`);
-      if (!fileList.length) appendLog("No files were returned by the folder picker.");
+      appendLog(
+        `Folder scan: ${videos.length} video file(s), ${skipped} non-video skipped.`,
+      );
+      if (!fileList.length)
+        appendLog("No files were returned by the folder picker.");
     }, 30);
     // Reset input value so the same folder can be re-picked.
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -202,7 +253,9 @@ export default function Scan() {
       .map((l) => String(l).trim())
       .filter(Boolean);
     if (!lines.length) {
-      setMatchError("Enter at least one line (IMDb id, URL, title or filename).");
+      setMatchError(
+        "Enter at least one line (IMDb id, URL, title or filename).",
+      );
       return;
     }
     setMatchError("");
@@ -226,15 +279,18 @@ export default function Scan() {
             `${data.summary?.needs_review ?? 0} review, ${data.summary?.no_match ?? 0} unmatched.`,
         );
       } else {
-        // Demo/local mode: simulate per-line latency then match against local pool.
+        // Offline/local mode: no IMDb lookup available, so rows are parsed
+        // locally and mostly flagged for manual review.
         await new Promise((res) => setTimeout(res, 400));
         const mapped = lines.map(localMatchRow);
         setRows(mapped);
         setSummary({
           total: mapped.length,
-          auto_matched: mapped.filter((r) => r.status === "auto_matched").length,
+          auto_matched: mapped.filter((r) => r.status === "auto_matched")
+            .length,
           verified_id: mapped.filter((r) => r.status === "verified_id").length,
-          needs_review: mapped.filter((r) => r.status === "needs_review").length,
+          needs_review: mapped.filter((r) => r.status === "needs_review")
+            .length,
           no_match: mapped.filter((r) => r.status === "no_match").length,
         });
         appendLog(`Local batch match over ${mapped.length} line(s).`);
@@ -261,7 +317,9 @@ export default function Scan() {
       matchTitle: cand.title,
       matchYear: cand.year,
     });
-    appendLog(`Selected candidate ${imdbId} (${cand.title}) for "${row.query}"`);
+    appendLog(
+      `Selected candidate ${imdbId} (${cand.title}) for "${row.query}"`,
+    );
   };
 
   const onManualId = (row, value) => {
@@ -283,26 +341,35 @@ export default function Scan() {
   const confirmAllHigh = () =>
     setRows((rs) =>
       rs.map((r) =>
-        (r.status === "auto_matched" || r.status === "verified_id") && !r.confirmed
+        (r.status === "auto_matched" || r.status === "verified_id") &&
+        !r.confirmed
           ? { ...r, confirmed: true }
           : r,
       ),
     );
 
-  const confirmedRows = useMemo(() => rows.filter((r) => r.confirmed && r.chosen_id), [rows]);
+  const confirmedRows = useMemo(
+    () => rows.filter((r) => r.confirmed && r.chosen_id),
+    [rows],
+  );
 
   // ================= User Story 1 — bulk import via /ingest/ =================
   async function importConfirmed() {
     if (!confirmedRows.length) return;
     setImporting(true);
-    appendLog(`Importing ${confirmedRows.length} confirmed item(s) via IMDb scrape…`);
+    appendLog(
+      `Importing ${confirmedRows.length} confirmed item(s) via IMDb scrape…`,
+    );
     try {
       if (getToken() && mode !== "local") {
         const selections = confirmedRows.map((r) => {
           const kind =
-            r.kind === "episode" ? "series"
-              : r.candidates.find((c) => c.imdb_id === r.chosen_id)?.type === "series" ? "series"
-              : "movie";
+            r.kind === "episode"
+              ? "series"
+              : r.candidates.find((c) => c.imdb_id === r.chosen_id)?.type ===
+                  "series"
+                ? "series"
+                : "movie";
           const files = (r.files || []).map((f) => ({
             file_path: f.relPath || f.name,
             file_name: f.name,
@@ -317,7 +384,9 @@ export default function Scan() {
           if (kind === "series") {
             // Group scanned episode files under season 1 as a starting point;
             // ingest accepts seasons:[{season, episodes:[{episode, files}]}].
-            const epNums = (r.query.match(/S(\d{1,2})E(\d{1,3})/i) || []).slice(1);
+            const epNums = (r.query.match(/S(\d{1,2})E(\d{1,3})/i) || []).slice(
+              1,
+            );
             const season = epNums[0] ? parseInt(epNums[0], 10) : 1;
             const episode = epNums[1] ? parseInt(epNums[1], 10) : 1;
             sel.seasons = [{ season, episodes: [{ episode, files }] }];
@@ -330,17 +399,22 @@ export default function Scan() {
         const results = data.results || [];
         const ok = results.filter((x) => x.status === "ok").length;
         const failed = results.filter((x) => x.status === "error");
-        failed.forEach((f) => appendLog(`Import error ${f.imdb_id}: ${f.error}`));
+        failed.forEach((f) =>
+          appendLog(`Import error ${f.imdb_id}: ${f.error}`),
+        );
         appendLog(`Import done: ${ok}/${results.length} succeeded.`);
-        notify(ok === results.length ? "ok" : "err",
+        notify(
+          ok === results.length ? "ok" : "err",
           ok === results.length
             ? `Successfully imported ${ok} item(s) into the catalog.`
-            : `Imported ${ok} item(s); ${failed.length} failed (see activity log).`);
+            : `Imported ${ok} item(s); ${failed.length} failed (see activity log).`,
+        );
         await refresh();
       } else {
         // Local demo import: create catalog entries through the store.
         for (const r of confirmedRows) {
-          const cand = r.candidates.find((c) => c.imdb_id === r.chosen_id) || {};
+          const cand =
+            r.candidates.find((c) => c.imdb_id === r.chosen_id) || {};
           await addMediaLocal({
             imdb_id: r.chosen_id,
             title: cand.title || r.parsed_title || r.chosen_id,
@@ -349,7 +423,10 @@ export default function Scan() {
             source_query: r.query,
           });
         }
-        notify("ok", `Added ${confirmedRows.length} item(s) to the local catalog.`);
+        notify(
+          "ok",
+          `Added ${confirmedRows.length} item(s) to the local catalog.`,
+        );
       }
       setRows((rs) => rs.filter((r) => !(r.confirmed && r.chosen_id)));
     } catch (err) {
@@ -384,8 +461,12 @@ export default function Scan() {
       cast: [],
       crew: [],
       files: (m.files || []).map((f) => ({
-        id: uid("f"), hard_drive_id: "", file_path: f.file_path,
-        file_size: f.file_size_bytes || 0, is_multi_part: false, part_number: 1,
+        id: uid("f"),
+        hard_drive_id: "",
+        file_path: f.file_path,
+        file_size: f.file_size_bytes || 0,
+        is_multi_part: false,
+        part_number: 1,
       })),
     });
     appendLog(`Added "${m.title}" (${m.imdb_id}) to catalog.`);
@@ -402,9 +483,12 @@ export default function Scan() {
             <ScanSearch className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">Scan &amp; Bulk Import</h1>
+            <h1 className="text-xl font-bold text-foreground">
+              Scan &amp; Bulk Import
+            </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Scan a folder, batch-match mixed lists against IMDb, review matches, then import.
+              Scan a folder, batch-match mixed lists against IMDb, review
+              matches, then import.
             </p>
           </div>
         </div>
@@ -418,7 +502,11 @@ export default function Scan() {
                 : "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-400",
             )}
           >
-            {notice.kind === "ok" ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+            {notice.kind === "ok" ? (
+              <CheckCircle2 className="h-4 w-4" />
+            ) : (
+              <AlertTriangle className="h-4 w-4" />
+            )}
             {notice.msg}
           </div>
         )}
@@ -433,8 +521,9 @@ export default function Scan() {
               <FolderOpen className="h-4 w-4 text-teal-600" /> Folder Scanner
             </h3>
             <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              Pick a folder on this device. Only <code>.mkv</code> / <code>.mp4</code> files are kept
-              (works in Chrome, Firefox, Safari &amp; Edge). Nothing leaves your browser until you match.
+              Pick a folder on this device. Only <code>.mkv</code> /{" "}
+              <code>.mp4</code> files are kept (works in Chrome, Firefox, Safari
+              &amp; Edge). Nothing leaves your browser until you match.
             </p>
             <input
               ref={fileInputRef}
@@ -452,12 +541,19 @@ export default function Scan() {
                 disabled={scanning}
                 className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
               >
-                {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <FolderOpen className="h-4 w-4" />}
+                {scanning ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FolderOpen className="h-4 w-4" />
+                )}
                 Choose Folder…
               </button>
               {scannedFiles.length > 0 && (
                 <button
-                  onClick={() => { setScannedFiles([]); setScanSkipped(0); }}
+                  onClick={() => {
+                    setScannedFiles([]);
+                    setScanSkipped(0);
+                  }}
                   className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
                 >
                   <Trash2 className="h-4 w-4" /> Clear
@@ -485,21 +581,32 @@ export default function Scan() {
                       <tr>
                         <th className="px-3 py-2 font-medium">File</th>
                         <th className="px-3 py-2 font-medium">Relative Path</th>
-                        <th className="px-3 py-2 text-right font-medium">Size</th>
+                        <th className="px-3 py-2 text-right font-medium">
+                          Size
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
                       {scannedFiles.map((f) => (
-                        <tr key={f.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                        <tr
+                          key={f.id}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                        >
                           <td className="px-3 py-1.5 font-medium text-foreground">
                             <span className="inline-flex items-center gap-1.5">
-                              <FileVideo className="h-3.5 w-3.5 text-teal-600" /> {f.name}
+                              <FileVideo className="h-3.5 w-3.5 text-teal-600" />{" "}
+                              {f.name}
                             </span>
                           </td>
-                          <td className="max-w-[220px] truncate px-3 py-1.5 font-mono text-slate-500" title={f.relPath}>
+                          <td
+                            className="max-w-[220px] truncate px-3 py-1.5 font-mono text-slate-500"
+                            title={f.relPath}
+                          >
                             {f.relPath}
                           </td>
-                          <td className="px-3 py-1.5 text-right tabular-nums text-slate-500">{fmtSize(f.size)}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums text-slate-500">
+                            {fmtSize(f.size)}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -512,10 +619,12 @@ export default function Scan() {
           {/* Bulk List */}
           <section className="rounded-xl border border-border bg-card p-5">
             <h3 className="mb-1 flex items-center gap-2 font-semibold text-foreground">
-              <ClipboardPaste className="h-4 w-4 text-teal-600" /> Bulk Query List
+              <ClipboardPaste className="h-4 w-4 text-teal-600" /> Bulk Query
+              List
             </h3>
             <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-              One item per line: IMDb id (<code>tt#######</code>), IMDb URL, clean title (+year) or messy filename.
+              One item per line: IMDb id (<code>tt#######</code>), IMDb URL,
+              clean title (+year) or messy filename.
             </p>
             <textarea
               value={bulkText}
@@ -531,7 +640,11 @@ export default function Scan() {
                 disabled={matching}
                 className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
               >
-                {matching ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanSearch className="h-4 w-4" />}
+                {matching ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ScanSearch className="h-4 w-4" />
+                )}
                 Run Batch Match
               </button>
               <button
@@ -586,7 +699,8 @@ export default function Scan() {
 
             {!matching && !rows.length && (
               <p className="py-12 text-center text-sm text-slate-400">
-                No batch results yet. Scan a folder or paste a bulk list, then run the matcher.
+                No batch results yet. Scan a folder or paste a bulk list, then
+                run the matcher.
               </p>
             )}
 
@@ -597,9 +711,15 @@ export default function Scan() {
                     <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                       <tr>
                         <th className="px-3 py-2 font-medium">✓</th>
-                        <th className="px-3 py-2 font-medium">Query / Filename</th>
-                        <th className="px-3 py-2 font-medium">Suggested Match</th>
-                        <th className="px-3 py-2 font-medium">IMDb ID / Link</th>
+                        <th className="px-3 py-2 font-medium">
+                          Query / Filename
+                        </th>
+                        <th className="px-3 py-2 font-medium">
+                          Suggested Match
+                        </th>
+                        <th className="px-3 py-2 font-medium">
+                          IMDb ID / Link
+                        </th>
                         <th className="px-3 py-2 font-medium">Conf.</th>
                         <th className="px-3 py-2 font-medium">Status</th>
                         <th className="px-3 py-2 font-medium">Fix</th>
@@ -607,36 +727,51 @@ export default function Scan() {
                     </thead>
                     <tbody className="divide-y divide-border align-top">
                       {rows.map((r) => {
-                        const chosen = r.candidates.find((c) => c.imdb_id === r.chosen_id);
-                        const suggested = chosen?.title || r.candidates[0]?.title || "";
-                        const suggestedYear = chosen?.year ?? r.candidates[0]?.year ?? r.year;
+                        const chosen = r.candidates.find(
+                          (c) => c.imdb_id === r.chosen_id,
+                        );
+                        const suggested =
+                          chosen?.title || r.candidates[0]?.title || "";
+                        const suggestedYear =
+                          chosen?.year ?? r.candidates[0]?.year ?? r.year;
                         return (
-                          <tr key={r.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                          <tr
+                            key={r.id}
+                            className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                          >
                             <td className="px-3 py-2">
                               <input
                                 type="checkbox"
                                 checked={Boolean(r.confirmed)}
                                 disabled={r.status === "no_match"}
                                 onChange={(e) =>
-                                  updateRow(r.id, { confirmed: e.target.checked })
+                                  updateRow(r.id, {
+                                    confirmed: e.target.checked,
+                                  })
                                 }
                                 className="h-4 w-4 accent-teal-600 disabled:opacity-30"
                                 aria-label={`Confirm ${r.query}`}
                               />
                             </td>
                             <td className="max-w-[200px] px-3 py-2">
-                              <div className="truncate font-medium text-foreground" title={r.query}>
+                              <div
+                                className="truncate font-medium text-foreground"
+                                title={r.query}
+                              >
                                 {r.query}
                               </div>
                               <div className="truncate text-[11px] text-slate-400">
-                                parsed: “{r.parsed_title}”{r.year ? ` (${r.year})` : ""}
+                                parsed: “{r.parsed_title}”
+                                {r.year ? ` (${r.year})` : ""}
                               </div>
                             </td>
                             <td className="px-3 py-2 text-foreground">
                               {suggested ? (
                                 <>
                                   <div>{suggested}</div>
-                                  <div className="text-[11px] text-slate-400">{suggestedYear ?? "—"}</div>
+                                  <div className="text-[11px] text-slate-400">
+                                    {suggestedYear ?? "—"}
+                                  </div>
                                 </>
                               ) : (
                                 <span className="text-slate-400">—</span>
@@ -650,20 +785,27 @@ export default function Scan() {
                                   rel="noreferrer"
                                   className="inline-flex items-center gap-1 text-teal-600 hover:underline"
                                 >
-                                  {r.chosen_id} <ExternalLink className="h-3 w-3" />
+                                  {r.chosen_id}{" "}
+                                  <ExternalLink className="h-3 w-3" />
                                 </a>
                               ) : (
                                 <span className="text-slate-400">—</span>
                               )}
                             </td>
-                            <td className="px-3 py-2"><ConfPill value={r.confidence} /></td>
-                            <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
+                            <td className="px-3 py-2">
+                              <ConfPill value={r.confidence} />
+                            </td>
+                            <td className="px-3 py-2">
+                              <StatusBadge status={r.status} />
+                            </td>
                             <td className="min-w-[190px] px-3 py-2">
                               {/* 2) alternative from candidate dropdown */}
                               {r.candidates.length > 0 && (
                                 <select
                                   value={r.chosen_id || ""}
-                                  onChange={(e) => onPickCandidate(r, e.target.value)}
+                                  onChange={(e) =>
+                                    onPickCandidate(r, e.target.value)
+                                  }
                                   className="mb-1.5 w-full rounded-md border border-border bg-background px-2 py-1 text-[11px] focus:outline-none focus:ring-1 focus:ring-teal-500/50"
                                 >
                                   <option value="">Choose candidate…</option>
@@ -681,7 +823,8 @@ export default function Scan() {
                                 placeholder="Paste tt#######"
                                 className={cn(
                                   "w-full rounded-md border bg-background px-2 py-1 font-mono text-[11px] focus:outline-none focus:ring-1 focus:ring-teal-500/50",
-                                  manualEdits[r.id] && !IMDB_ID_RE.test(manualEdits[r.id])
+                                  manualEdits[r.id] &&
+                                    !IMDB_ID_RE.test(manualEdits[r.id])
                                     ? "border-rose-400"
                                     : "border-border",
                                 )}
@@ -699,18 +842,24 @@ export default function Scan() {
                     onClick={confirmAllHigh}
                     className="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-100 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-400"
                   >
-                    <CheckCircle2 className="h-4 w-4" /> Confirm All High-Confidence
+                    <CheckCircle2 className="h-4 w-4" /> Confirm All
+                    High-Confidence
                   </button>
                   <button
                     onClick={importConfirmed}
                     disabled={!confirmedRows.length || importing}
                     className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
                   >
-                    {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    {importing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-4 w-4" />
+                    )}
                     Import {confirmedRows.length || ""} Confirmed Item(s)
                   </button>
                   <span className="text-[11px] text-slate-400">
-                    Import scrapes full details + parental guide (User Story 1) and upserts them.
+                    Import scrapes full details + parental guide (User Story 1)
+                    and upserts them.
                   </span>
                 </div>
               </>
