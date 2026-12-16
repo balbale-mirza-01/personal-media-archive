@@ -1,0 +1,83 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "categories": [
+     {
+      "id": "VIOLENCE",
+      "title": "Violence & Gore",
+      "severitySummary": {
+       "text": "Severe"
+      },
+      "items": [
+       {
+        "text": "Ordinary fight.",
+        "isSpoiler": false
+       },
+       {
+        "text": "SPOILER the hero dies.",
+        "isSpoiler": true
+       },
+       {
+        "text": "Scuffle 0.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 1.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 2.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 3.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 4.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 5.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 6.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 7.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 8.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 9.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 10.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Scuffle 11.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "PROFANITY",
+      "title": "Profanity",
+      "severitySummary": {
+       "text": "Mild"
+      },
+      "items": []
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,4 +1,5 @@
 """Django settings for the Media KArchive Backend."""
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -87,3 +88,17 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",
 ]
 CORS_ALLOW_CREDENTIALS = True
+
+# File-based, so the IMDb token saved in the app survives a server restart.
+# The folder holds that token in plain text and is ignored by git.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+        "LOCATION": BASE_DIR / ".cache",
+    }
+}
+
+# IMDb scraper. All optional; values saved in the app take priority.
+IMDB_WAF_TOKEN = os.environ.get("IMDB_WAF_TOKEN", "")
+IMDB_USER_AGENT = os.environ.get("IMDB_USER_AGENT", "")
+IMDB_DATA_MAP = os.environ.get("IMDB_DATA_MAP", "")
