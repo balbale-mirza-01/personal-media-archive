@@ -29,7 +29,8 @@ class HardDrive(TimestampedModel):
 class Genre(TimestampedModel):
     GENRE_TYPE_CHOICES = [("main", "Main"), ("sub", "Sub")]
 
-    imdb_genre_id = models.CharField(max_length=20, unique=True)  # in#######
+    # Optional: unique when present, NULL when unknown.
+    imdb_genre_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
     name = models.CharField(max_length=100)
     genre_type = models.CharField(max_length=10, choices=GENRE_TYPE_CHOICES, default="main")
     parent_genre = models.ForeignKey(
@@ -109,6 +110,8 @@ class MediaItem(TimestampedModel):
     imdb_rating = models.FloatField(null=True, blank=True)
     imdb_votes = models.IntegerField(null=True, blank=True)
     personal_rating = models.FloatField(null=True, blank=True)
+    # Series only: how many episodes IMDb lists, loaded locally or not.
+    episodes_total = models.IntegerField(null=True, blank=True)
 
     # Watchlist context
     watch_status = models.CharField(

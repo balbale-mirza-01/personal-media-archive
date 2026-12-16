@@ -273,6 +273,10 @@ export default function Scan() {
         }));
         setRows(mapped);
         setSummary(data.summary || null);
+        if (data.summary?.blocked)
+          appendLog(
+            "IMDb blocked the title lookup. Add a fresh token before importing.",
+          );
         appendLog(
           `Batch match: ${mapped.length} row(s) — ` +
             `${data.summary?.auto_matched ?? 0} auto, ${data.summary?.verified_id ?? 0} verified, ` +
@@ -360,6 +364,8 @@ export default function Scan() {
     appendLog(
       `Importing ${confirmedRows.length} confirmed item(s) via IMDb scrape…`,
     );
+    // In API mode only the rows that were really imported leave the table.
+    let importedIds = null;
     try {
       if (getToken() && mode !== "local") {
         const selections = confirmedRows.map((r) => {
@@ -381,14 +387,12 @@ export default function Scan() {
             title_guess: r.parsed_title || undefined,
             year: r.year || undefined,
           };
-          if (kind === "series") {
-            // Group scanned episode files under season 1 as a starting point;
-            // ingest accepts seasons:[{season, episodes:[{episode, files}]}].
-            const epNums = (r.query.match(/S(\d{1,2})E(\d{1,3})/i) || []).slice(
-              1,
-            );
-            const season = epNums[0] ? parseInt(epNums[0], 10) : 1;
-            const episode = epNums[1] ? parseInt(epNums[1], 10) : 1;
+          // Only a line that names an episode (S01E02) creates one. A series
+          // without it just gets the empty seasons IMDb lists.
+          const epNums = r.query.match(/S(\d{1,2})E(\d{1,3})/i);
+          if (kind === "series" && epNums) {
+            const season = parseInt(epNums[1], 10);
+            const episode = parseInt(epNums[2], 10);
             sel.seasons = [{ season, episodes: [{ episode, files }] }];
           } else {
             sel.files = files;
@@ -398,11 +402,18 @@ export default function Scan() {
         const data = await scanApi.ingest(selections);
         const results = data.results || [];
         const ok = results.filter((x) => x.status === "ok").length;
-        const failed = results.filter((x) => x.status === "error");
+        const failed = results.filter((x) => x.status !== "ok");
+        importedIds = new Set(
+          results.filter((x) => x.status === "ok").map((x) => x.imdb_id),
+        );
         failed.forEach((f) =>
           appendLog(`Import error ${f.imdb_id}: ${f.error}`),
         );
         appendLog(`Import done: ${ok}/${results.length} succeeded.`);
+        if (data.blocked)
+          appendLog(
+            "IMDb blocked the request. Add a fresh token, then import the remaining rows again.",
+          );
         notify(
           ok === results.length ? "ok" : "err",
           ok === results.length
@@ -428,7 +439,13 @@ export default function Scan() {
           `Added ${confirmedRows.length} item(s) to the local catalog.`,
         );
       }
-      setRows((rs) => rs.filter((r) => !(r.confirmed && r.chosen_id)));
+      setRows((rs) =>
+        rs.filter(
+          (r) =>
+            !(r.confirmed && r.chosen_id) ||
+            (importedIds !== null && !importedIds.has(r.chosen_id.trim())),
+        ),
+      );
     } catch (err) {
       notify("err", `Import failed: ${err.message}`);
       appendLog(`Import failed: ${err.message}`);

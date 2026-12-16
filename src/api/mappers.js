@@ -211,6 +211,7 @@ export function genreFromApi(g) {
   return {
     ...g,
     id: String(g.id),
+    imdb_genre_id: g.imdb_genre_id || "",
     name_fa: g.name_fa || "",
     description: g.description || "",
     parent_genre_id: pg != null ? String(pg) : null,
@@ -218,7 +219,7 @@ export function genreFromApi(g) {
 }
 export function genreToApi(g) {
   return {
-    imdb_genre_id: g.imdb_genre_id || "",
+    imdb_genre_id: g.imdb_genre_id || null,
     name: g.name || "",
     genre_type: g.genre_type || "main",
     parent_genre_id: g.parent_genre_id ? Number(g.parent_genre_id) : null,

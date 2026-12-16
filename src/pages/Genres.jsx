@@ -63,9 +63,7 @@ export default function Genres() {
   const submit = (e) => {
     e.preventDefault();
     const payload = {
-      imdb_genre_id:
-        form.imdb_genre_id ||
-        `in${Math.floor(Math.random() * 9000000 + 1000000)}`,
+      imdb_genre_id: form.imdb_genre_id.trim(),
       name: form.name,
       description: form.description,
       genre_type: form.genre_type,
@@ -178,7 +176,7 @@ export default function Genres() {
                 onChange={(e) =>
                   setForm({ ...form, imdb_genre_id: e.target.value })
                 }
-                placeholder="in#######"
+                placeholder="Optional, like in0000001"
                 className="input font-mono"
               />
             </Field>

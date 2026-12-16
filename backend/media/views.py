@@ -9,6 +9,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from .bulk_match import bulk_match_lines
+from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
 from .models import Credit, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag
@@ -288,8 +289,8 @@ def bulk_import(request):
                     created += 1
                 for gname in row.get("genres", []):
                     if gname.strip():
-                        genre, _ = Genre.objects.get_or_create(name=gname.strip(),
-                                                               defaults={"imdb_genre_id": f"in{abs(hash(gname)) % 10**7:07d}"})
+                        genre = (Genre.objects.filter(name__iexact=gname.strip()).first()
+                                 or Genre.objects.create(name=gname.strip(), imdb_genre_id=None))
                         item.genres.add(genre)
                 for tname in row.get("tags", []):
                     if tname.strip():
@@ -339,6 +340,22 @@ def scan(request):
     return Response({"path": path, "groups": groups, "stats": stats})
 
 
+def _imdb_error(exc):
+    """A scraper exception as {"error", "code"} with a matching HTTP status."""
+    if isinstance(exc, adapter.ImdbBlockedError):
+        code, http = "imdb_blocked", status.HTTP_503_SERVICE_UNAVAILABLE
+    elif isinstance(exc, adapter.ImdbNotFoundError):
+        code, http = "imdb_not_found", status.HTTP_404_NOT_FOUND
+    else:
+        code, http = "imdb_error", status.HTTP_502_BAD_GATEWAY
+    return Response({"error": str(exc), "code": code}, status=http)
+
+
+def _bad_request(message):
+    return Response({"error": message, "code": "bad_request"},
+                    status=status.HTTP_400_BAD_REQUEST)
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def imdb_search(request):
@@ -348,21 +365,59 @@ def imdb_search(request):
     Also supports ?imdb_id=tt####### to fetch full scraped details directly.
     """
     imdb_id = (request.query_params.get("imdb_id") or "").strip()
-    if imdb_id:
-        details = get_title_details(imdb_id)
-        if details is None:
-            return Response({"error": f"No IMDb data for {imdb_id}"},
-                            status=status.HTTP_404_NOT_FOUND)
-        return Response({"imdb_id": imdb_id, "details": details})
-
     q = (request.query_params.get("q") or "").strip()
-    if not q:
-        return Response({"error": "q or imdb_id is required"},
-                        status=status.HTTP_400_BAD_REQUEST)
+    if not imdb_id and not q:
+        return _bad_request("q or imdb_id is required")
     year = request.query_params.get("year")
-    media_type = request.query_params.get("type")
-    candidates = search_titles(q, int(year) if year else None, media_type)
+    if year and not year.isdecimal():
+        return _bad_request("year must be a number")
+    try:
+        if imdb_id:
+            details = get_title_details(imdb_id)
+            if details is None:
+                return Response(
+                    {"error": f"No IMDb data for {imdb_id}", "code": "imdb_not_found"},
+                    status=status.HTTP_404_NOT_FOUND)
+            return Response({"imdb_id": imdb_id, "details": details})
+        candidates = search_titles(
+            q, int(year) if year else None, request.query_params.get("type"))
+    except adapter.ImdbScrapeError as exc:
+        return _imdb_error(exc)
     return Response({"query": q, "candidates": candidates})
+
+
+@api_view(["GET", "PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def imdb_credentials(request):
+    """The aws-waf-token and User-Agent used for scraping.
+
+    The token can be written and removed but is never sent back.
+    """
+    if request.method == "PUT":
+        values = {}
+        for key in ("aws_waf_token", "user_agent"):
+            value = request.data.get(key)
+            if value is None:
+                continue
+            if not isinstance(value, str) or len(value) > 8000 \
+                    or any(ch in value.strip() for ch in "\r\n"):
+                return _bad_request(f"{key} must be a single line of text")
+            values[key] = value
+        adapter.set_request_credentials(**values)
+    elif request.method == "DELETE":
+        adapter.clear_request_credentials()
+    return Response(adapter.credentials_status())
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def imdb_test(request):
+    """Read one title page to check that the credentials work."""
+    imdb_id = str(request.data.get("imdb_id") or "").strip()
+    try:
+        return Response(adapter.check_connection(*([imdb_id] if imdb_id else [])))
+    except adapter.ImdbScrapeError as exc:
+        return _imdb_error(exc)
 
 
 @api_view(["POST"])
@@ -404,18 +459,17 @@ def ingest(request):
 
     Body: {"selections": [{imdb_id, kind, title_guess, year,
                            files:[...] | seasons:[{season, episodes:[...]}]}]}
-    Scrapes/fetches IMDb metadata per selection and writes MediaItem, Genre,
-    Person, Credit, Season, Episode and MediaFile rows transactionally.
+    Scrapes IMDb metadata per selection and writes MediaItem, Genre, Tag,
+    Person, Credit, Season, Episode and MediaFile rows. Each selection succeeds
+    or fails on its own; see ``ingest_selections`` for the result fields.
     """
     selections = request.data.get("selections")
-    if not isinstance(selections, list) or not selections:
-        return Response({"error": "selections[] is required"},
-                        status=status.HTTP_400_BAD_REQUEST)
-    try:
-        results = ingest_selections(selections)
-    except Exception as exc:  # noqa: BLE001 - surface pipeline errors as 400
-        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-    return Response({"results": results})
+    if not isinstance(selections, list) or not selections \
+            or not all(isinstance(s, dict) for s in selections):
+        return _bad_request("selections[] is required")
+    results = ingest_selections(selections)
+    return Response({"results": results,
+                     "blocked": any(r["blocked"] for r in results)})
 
 
 @api_view(["GET"])

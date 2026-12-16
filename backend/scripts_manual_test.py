@@ -39,26 +39,20 @@ def cmd_parse(lines):
 
 
 def cmd_scrape(imdb_id):
-    from media import imdb_scraper
-    details = imdb_scraper.scrape_title_details(imdb_id)
-    print(f"=== scrape_title_details({imdb_id}) ===")
-    slim = {k: v for k, v in details.items()
-            if k not in ("cast", "crew", "genres")}
-    show(slim)
-    print("cast:", [c["name"] for c in details.get("cast", [])][:8])
-    print("genres:", details.get("genres"))
-    try:
-        pg = imdb_scraper.scrape_parental_guide(imdb_id)
-        print(f"=== scrape_parental_guide({imdb_id}) ===")
-        show(pg)
-    except Exception as exc:
-        print("parental guide failed:", exc)
+    details = get_title_details(imdb_id)
+    if details is None:
+        print("IMDb has no title", imdb_id)
+        return
+    print(f"=== get_title_details({imdb_id}) ===")
+    show({k: v for k, v in details.items()
+          if k not in ("stars", "genres", "parents_guide")})
+    print("stars:", [p["name"] for p in details["stars"]][:8])
+    print("genres:", [g["name"] for g in details["genres"]])
+    show(details["parents_guide"])
 
 
 def cmd_find(query, year=None):
-    from media import imdb_scraper
-    results = imdb_scraper.scrape_find(query, int(year) if year else None)
-    show(results)
+    show(search_titles(query, int(year) if year else None))
 
 
 def cmd_match(lines):

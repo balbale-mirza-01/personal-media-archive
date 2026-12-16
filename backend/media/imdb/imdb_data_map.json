@@ -164,6 +164,7 @@
             "paths": ["severityBreakdown[]"],
             "fields": {"level": ["text"], "votes": ["votes"]}
           },
+          "spoiler_count": {"optional": true, "paths": ["spoilerItemsCount"]},
           "comments": {
             "optional": true,
             "paths": ["items[]"],

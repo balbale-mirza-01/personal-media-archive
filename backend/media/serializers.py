@@ -4,8 +4,11 @@ Nested writes are supported for MediaItem (genres/tags/credits/files/seasons)
 so the frontend can save a full entity in one PUT, matching the shape it
 already uses in localStorage today.
 """
+import re
+
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .models import (
     Credit,
@@ -37,6 +40,19 @@ class GenreSerializer(serializers.ModelSerializer):
         source="parent_genre", queryset=Genre.objects.all(),
         allow_null=True, required=False,
     )
+    imdb_genre_id = serializers.CharField(
+        required=False, allow_null=True, allow_blank=True, max_length=20,
+        validators=[UniqueValidator(
+            queryset=Genre.objects.all(),
+            message="Another genre already uses this IMDb id.")],
+    )
+
+    def validate_imdb_genre_id(self, value):
+        if not value:
+            return None
+        if not re.fullmatch(r"in\d{7,10}", value):
+            raise serializers.ValidationError("Use the form in0000001, or leave it empty.")
+        return value
 
     class Meta:
         model = Genre
@@ -167,13 +183,14 @@ class MediaItemSerializer(serializers.ModelSerializer):
             "year", "end_year", "mpa_rating", "runtime_minutes", "aspect_ratio",
             "languages", "countries", "synopsis", "poster_url",
             "genres", "genre_ids", "tags", "tag_ids", "credits",
-            "imdb_rating", "imdb_votes", "personal_rating",
+            "imdb_rating", "imdb_votes", "personal_rating", "episodes_total",
             "watch_status", "watchlist_context", "watchlist_added_at",
             "parents_guide", "parents_guide_notes", "parental_notes", "notes",
             "files", "seasons", "season_payloads",
             "file_payloads", "credit_payloads",
             "created_at", "updated_at",
         ]
+        read_only_fields = ["episodes_total"]
 
     def _apply_relations(self, instance):
         initial = self.initial_data or {}

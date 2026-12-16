@@ -125,7 +125,9 @@ def _parental_guide(categories):
             "score": SEVERITY[severity_key],
             "summary": " ".join(safe)[:500],
             "evidence": safe[:EVIDENCE_LIMIT],
-            "comments": comments,  # every comment: [{text, spoiler}]
+            "comments": comments,  # every comment on the page: [{text, spoiler}]
+            # The page only counts spoiler comments; it does not include them.
+            "spoiler_count": item.get("spoiler_count") or 0,
         }
     return {"categories": result}
 
@@ -196,6 +198,7 @@ def _details(raw, franchise_names=()):
         "episode_count": raw.get("episode_count"),
         "seasons": raw.get("seasons") or [],
         "warnings": raw.get("warnings") or [],
+        "blocked": bool(raw.get("blocked")),
         "source": "next_data_scrape",
     }
 
@@ -278,16 +281,43 @@ def scrape_season_episodes(imdb_id, season_number):
     }
 
 
-def check_connection(imdb_id="tt0111161"):
-    """Fetch one title page to prove the token and User-Agent work."""
+def lookup_title(imdb_id):
+    """Title, year and type from the title page only (one request), or None."""
     imdb_id = _title_id(imdb_id)
-    warnings = []
-    page = imdb_scraper.scrape_page(
-        _client(), _data_map(), "title", imdb_id, warnings)
+    try:
+        page = imdb_scraper.scrape_page(
+            _client(), _data_map(), "title", imdb_id, [])
+    except imdb_scraper.NotFoundError:
+        return None
     if not page["title"]:
         raise ImdbScrapeError(
             "The page loaded but no title was found; check imdb_data_map.json")
-    return {"ok": True, "title": page["title"], "source": credentials_source()}
+    return {
+        "title": page["title"],
+        "year": page["release_year"],
+        "media_type": "series" if page["type"] in imdb_scraper.SERIES_TYPES else "movie",
+    }
+
+
+def check_connection(imdb_id="tt0111161"):
+    """Fetch one title page to prove the token and User-Agent work."""
+    info = lookup_title(imdb_id)
+    if info is None:
+        raise ImdbNotFoundError(f"No IMDb title {imdb_id}")
+    return {"ok": True, "title": info["title"], "source": credentials_source()}
+
+
+def credentials_status():
+    """What is configured. Never contains the token itself."""
+    creds = get_request_credentials()
+    token = creds.get("aws_waf_token") or _setting("IMDB_WAF_TOKEN") or ""
+    return {
+        "has_token": bool(token),
+        "token_length": len(token),
+        "user_agent": creds.get("user_agent") or _setting("IMDB_USER_AGENT")
+        or imdb_scraper.DEFAULT_USER_AGENT,
+        "source": credentials_source(),
+    }
 
 
 def scrape_parental_guide(imdb_id):

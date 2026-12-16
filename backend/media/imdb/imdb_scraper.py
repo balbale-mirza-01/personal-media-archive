@@ -248,6 +248,8 @@ def scrape(imdb_id, client, data_map, with_episodes=True):
                 )
     except ScrapeError as exc:
         warnings.append(f"Incomplete result: {exc}")
+        if isinstance(exc, BlockedError):
+            result["blocked"] = True  # callers should stop sending requests
 
     result["warnings"] = warnings
     return result

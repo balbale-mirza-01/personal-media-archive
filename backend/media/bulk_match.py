@@ -8,10 +8,9 @@ filename — and produces a review table of suggested matches:
      match_year, imdb_url, candidates[]}
 
 Matching strategy per line:
-  1. Exact IMDb id/URL  -> verified immediately (confidence 1.0); we still
-     fetch lightweight details so the UI can show the real title/year.
-  2. Title (+year)      -> User-Story-2 search (IMDb /find/ __NEXT_DATA__
-     scrape with layered fallbacks). The top candidate is auto-accepted when
+  1. Exact IMDb id/URL  -> verified immediately (confidence 1.0); one title
+     page is read so the UI can show the real title/year.
+  2. Title (+year)      -> IMDb's suggestion endpoint. The top candidate is auto-accepted when
      its normalized title equals the guess (and the year matches within ±1):
      confidence >= 0.95 -> "auto_matched". Otherwise the ranked candidate
      list is returned for manual review ("needs_review").
@@ -26,9 +25,9 @@ import logging
 import re
 import time
 
-from . import imdb_scraper
 from .filename_parser import parse_query_line
-from .imdb_client import get_title_details, search_titles
+from .imdb import adapter
+from .imdb_client import search_titles
 
 log = logging.getLogger(__name__)
 
@@ -56,24 +55,26 @@ def _candidate_row(c):
     }
 
 
-def _verify_imdb_id(imdb_id):
-    """Best-effort title/year lookup for an explicit IMDb id (offline-safe)."""
+def _verify_imdb_id(imdb_id, blocked=False):
+    """Best-effort title/year lookup for an explicit IMDb id.
+
+    Once IMDb has blocked a request, ``blocked=True`` skips further ones.
+    """
+    empty = {"title": "", "year": None, "media_type": "movie", "source": ""}
+    if blocked:
+        return {**empty, "source": "blocked"}
     try:
-        details = get_title_details(imdb_id)
+        info = adapter.lookup_title(imdb_id)
+    except adapter.ImdbBlockedError as exc:
+        log.warning("Details lookup blocked for %s: %s", imdb_id, exc)
+        return {**empty, "source": "blocked"}
     except Exception as exc:  # noqa: BLE001 - verification is advisory only
         log.warning("Details lookup failed for %s: %s", imdb_id, exc)
-        details = None
-    if not details:
-        return {"title": "", "year": None, "media_type": "movie", "source": ""}
-    return {
-        "title": details.get("title") or "",
-        "year": details.get("year"),
-        "media_type": details.get("type") or "movie",
-        "source": details.get("source") or "",
-    }
+        return empty
+    return {**info, "source": "next_data_scrape"} if info else empty
 
 
-def match_line(parsed):
+def match_line(parsed, blocked=False):
     """Resolve one parsed query line into a review row."""
     raw = parsed["raw"]
     row = {
@@ -89,13 +90,13 @@ def match_line(parsed):
         "media_type": parsed.get("season") is not None and "series" or "movie",
         "imdb_url": "",
         "candidates": [],
-        "source": "",  # which provider answered (next_data_scrape / offline ...)
+        "source": "",  # "next_data_scrape", "blocked" or ""
     }
 
     # --- 1) Explicit IMDb id / URL ------------------------------------------
     if parsed.get("kind") == "imdb_id" and parsed.get("imdb_id"):
         imdb_id = parsed["imdb_id"]
-        info = _verify_imdb_id(imdb_id)
+        info = _verify_imdb_id(imdb_id, blocked)
         row.update(
             status="verified_id",
             confidence=1.0,
@@ -123,15 +124,6 @@ def match_line(parsed):
     except Exception as exc:  # noqa: BLE001 - keep the batch going
         log.warning("Search failed for %r: %s", guess, exc)
         candidates = []
-    if candidates:
-        row["source"] = str(candidates[0].get("source") or "")
-    # For episode lines without explicit series type, also allow series hits.
-    if not candidates and parsed.get("season") is not None:
-        try:
-            candidates = search_titles(guess, year, "series") or []
-        except Exception:  # noqa: BLE001
-            candidates = []
-
     row["candidates"] = [_candidate_row(c) for c in candidates[:10]]
     if not row["candidates"]:
         return row
@@ -168,27 +160,25 @@ def match_line(parsed):
 
 
 def bulk_match_lines(lines, delay_ms=0):
-    """Process a mixed list of query strings -> review rows (in order).
-
-    Also returns ``scrape_logs``: the scraper's own DEBUG/INFO log lines
-    captured during the batch (one HTTP attempt per line), so callers/UI can
-    verify whether real IMDb scraping worked or every request hit the WAF.
-    """
+    """Process a mixed list of query strings -> (rows, summary), in order."""
     rows = []
-    with imdb_scraper.scrape_log_capture() as collector:
-        for i, line in enumerate(lines):
-            parsed = parse_query_line(line)
-            if not parsed["raw"]:
-                continue
-            rows.append(match_line(parsed))
-            if delay_ms and i < len(lines) - 1:
-                time.sleep(delay_ms / 1000.0)
+    blocked = False
+    for i, line in enumerate(lines):
+        parsed = parse_query_line(line)
+        if not parsed["raw"]:
+            continue
+        row = match_line(parsed, blocked)
+        blocked = blocked or row["source"] == "blocked"
+        rows.append(row)
+        if delay_ms and i < len(lines) - 1:
+            time.sleep(delay_ms / 1000.0)
     summary = {
         "total": len(rows),
         "auto_matched": sum(1 for r in rows if r["status"] == "auto_matched"),
         "verified_id": sum(1 for r in rows if r["status"] == "verified_id"),
         "needs_review": sum(1 for r in rows if r["status"] == "needs_review"),
         "no_match": sum(1 for r in rows if r["status"] == "no_match"),
-        "real_scraped": sum(1 for r in rows if "next_data" in str(r.get("source", ""))),
+        "blocked": sum(1 for r in rows if r["source"] == "blocked"),
+        "real_scraped": sum(1 for r in rows if "next_data" in r["source"]),
     }
-    return rows, summary, list(collector.records)
+    return rows, summary
