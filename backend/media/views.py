@@ -168,7 +168,9 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         if p.get("year"):
             qs = qs.filter(year=int(p["year"]))
         ordering = p.get("ordering", "-created_at")
-        return qs.order_by(ordering)
+        # "id" as a tie-breaker keeps page boundaries stable when many rows
+        # share the same value (e.g. items created in one bulk import).
+        return qs.order_by(ordering, "id")
 
     @action(detail=False, methods=["post"], url_path="bulk-delete")
     def bulk_delete(self, request):
@@ -414,3 +416,30 @@ def ingest(request):
     except Exception as exc:  # noqa: BLE001 - surface pipeline errors as 400
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
     return Response({"results": results})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def snapshot(request):
+    """The whole archive in one response (no pagination).
+
+    Used by the frontend to keep an up-to-date offline copy. Every collection
+    uses the same serializers as the list endpoints, so the frontend mappers
+    work unchanged. ``generated_at`` and the per-row ``updated_at`` fields are
+    what a later sync feature will build on.
+    """
+    media = MediaItemViewSet.queryset.order_by("-created_at", "id")
+    genres = Genre.objects.select_related("parent_genre").order_by("id")
+    data = {
+        "schema_version": 1,
+        "generated_at": timezone.now().isoformat(),
+        "media": MediaItemSerializer(media, many=True).data,
+        "genres": GenreSerializer(genres, many=True).data,
+        "tags": TagSerializer(Tag.objects.order_by("id"), many=True).data,
+        "persons": PersonSerializer(Person.objects.order_by("id"), many=True).data,
+        "hard_drives": HardDriveSerializer(HardDrive.objects.order_by("id"), many=True).data,
+    }
+    data["counts"] = {
+        key: len(data[key]) for key in ("media", "genres", "tags", "persons", "hard_drives")
+    }
+    return Response(data)

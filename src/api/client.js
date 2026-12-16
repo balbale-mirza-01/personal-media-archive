@@ -81,3 +81,27 @@ export function unwrapList(data) {
   if (data && Array.isArray(data.results)) return data.results;
   return [];
 }
+
+// Walks every page of a paginated DRF list endpoint and returns one flat
+// array. (unwrapList alone only returns the first page, 100 items by default.)
+const LIST_PAGE_SIZE = 500;
+const LIST_MAX_PAGES = 1000; // safety stop against endless "next" links
+
+export async function listAll(path, params) {
+  const base = Object.entries(params || {}).filter(
+    ([, v]) => v !== undefined && v !== null && v !== "",
+  );
+  const out = [];
+  for (let page = 1; page <= LIST_MAX_PAGES; page++) {
+    const query = new URLSearchParams([
+      ...base,
+      ["page", String(page)],
+      ["page_size", String(LIST_PAGE_SIZE)],
+    ]);
+    const data = await api.get(`${path}?${query.toString()}`);
+    if (Array.isArray(data)) return data; // endpoint is not paginated
+    out.push(...unwrapList(data));
+    if (!data || !data.next) break;
+  }
+  return out;
+}
