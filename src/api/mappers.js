@@ -11,7 +11,7 @@ export function mediaFromApi(item) {
   if (!item) return item;
   const credits = item.credits || [];
   const toCredit = (c) => ({
-    person_id: String(c.person_id ?? c.person),
+    person_id: String(c.person_id ?? c.person?.id ?? c.person),
     role_type: c.role,
     role: c.role === "actor" ? c.character_name || "Actor" : cap(c.role),
     character_name: c.character_name || "",
