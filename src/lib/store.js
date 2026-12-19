@@ -176,6 +176,9 @@ export function seriesProgress(media) {
   let ratingCount = 0;
   for (const season of media.seasons) {
     for (const ep of season.episodes || []) {
+      // Episode 0 is IMDb's un-aired entry: no file is expected, so it does
+      // not count towards progress.
+      if (ep.episode_number === 0) continue;
       total++;
       if (ep.watch_status === "watched") watched++;
       if (ep.imdb_rating) {

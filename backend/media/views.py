@@ -1,4 +1,7 @@
 """DRF viewsets & API views for Media KArchive."""
+import re
+from datetime import date
+
 from django.contrib.auth import authenticate
 from django.db import transaction
 from django.utils import timezone
@@ -12,7 +15,9 @@ from .bulk_match import bulk_match_lines
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
-from .models import Credit, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag
+from .models import (
+    Credit, Episode, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag,
+)
 from .scanner import scan_directory
 from .selectors import recompute_season, recompute_series
 from .serializers import (
@@ -97,6 +102,84 @@ class PersonViewSet(viewsets.ModelViewSet):
         return Response(MediaItemSerializer(items, many=True).data)
 
 
+def _series_summary(item):
+    return {
+        "id": str(item.id),
+        "watch_status": item.watch_status,
+        "imdb_rating": item.imdb_rating,
+        "episodes_total": item.episodes_total,
+    }
+
+
+def _is_placeholder_title(title):
+    title = (title or "").strip()
+    return not title or re.fullmatch(r"episode\s+\d+", title, re.IGNORECASE) is not None
+
+
+def _merge_episodes(season, fetched, warnings):
+    """Upsert IMDb's episodes into ``season`` by episode number.
+
+    Always refreshes the IMDb rating and votes (when IMDb gives a value).
+    Fills the id, air date and title only when empty, or when the title is
+    the placeholder "Episode N". Never touches watch status, personal rating
+    or files, and never removes an episode. Returns (created, updated).
+    """
+    local = {e.episode_number: e for e in season.episodes.all()}
+    seen, created, updated = set(), 0, 0
+    for row in fetched:
+        number = row["number"]
+        if number is None:
+            warnings.append(f"Skipped an episode without a number: {row['title']!r}")
+            continue
+        if number in seen:
+            warnings.append(f"Episode {number} is listed twice; the first one was used")
+            continue
+        seen.add(number)
+
+        episode = local.get(number)
+        if episode is None:
+            Episode.objects.create(
+                season=season, episode_number=number, imdb_id=row["id"] or "",
+                title=row["title"] or "", air_date=_air_date(row["release_date"]),
+                imdb_rating=row["rating"], imdb_votes=row["votes"])
+            created += 1
+            continue
+
+        changed = []
+        for name, value in (("imdb_rating", row["rating"]), ("imdb_votes", row["votes"])):
+            if value is not None and getattr(episode, name) != value:
+                setattr(episode, name, value)
+                changed.append(name)
+        if not episode.imdb_id and row["id"]:
+            episode.imdb_id = row["id"]
+            changed.append("imdb_id")
+        if episode.air_date is None and _air_date(row["release_date"]):
+            episode.air_date = _air_date(row["release_date"])
+            changed.append("air_date")
+        if row["title"] and _is_placeholder_title(episode.title) \
+                and episode.title != row["title"]:
+            episode.title = row["title"]
+            changed.append("title")
+        if changed:
+            episode.save(update_fields=changed + ["updated_at"])
+            updated += 1
+
+    missing = sorted(set(local) - seen)
+    if missing:
+        warnings.append(
+            "Not on IMDb, kept as they are: episode "
+            + ", ".join(str(n) for n in missing))
+    return created, updated
+
+
+def _air_date(text):
+    """IMDb gives YYYY, YYYY-MM or YYYY-MM-DD; only a full date fits a DateField."""
+    try:
+        return date.fromisoformat(text) if text else None
+    except ValueError:
+        return None
+
+
 class SeasonViewSet(viewsets.ModelViewSet):
     queryset = Season.objects.select_related("media_item").prefetch_related("episodes").all()
     serializer_class = SeasonSerializer
@@ -106,6 +189,48 @@ class SeasonViewSet(viewsets.ModelViewSet):
         item = instance.media_item
         super().perform_destroy(instance)
         recompute_series(item)
+
+    @action(detail=True, methods=["post"], url_path="fetch-episodes")
+    def fetch_episodes(self, request, pk=None):
+        """Load this season's episode list from IMDb (one request).
+
+        Episodes are matched by number: existing ones keep their watch status,
+        personal rating and files; new ones are added. See ``_merge_episodes``.
+        """
+        season = self.get_object()
+        item = season.media_item
+        if item.media_type != "series":
+            return _bad_request("Only series have seasons")
+        try:
+            fetched = adapter.scrape_season_episodes(item.imdb_id, season.season_number)
+        except adapter.ImdbScrapeError as exc:
+            return _imdb_error(exc)
+
+        warnings = list(fetched["warnings"])
+        with transaction.atomic():
+            created, updated = _merge_episodes(season, fetched["episodes"], warnings)
+            if fetched["episodes"]:
+                season.episodes_synced_at = timezone.now()
+                season.save(update_fields=["episodes_synced_at", "updated_at"])
+            else:
+                warnings.append(
+                    f"IMDb listed no episodes for season {season.season_number}; "
+                    "it is not marked as loaded")
+            recompute_season(season)
+            # New episodes start unwatched: only derive the series status when
+            # something is watched, so a status set by hand is not reset.
+            recompute_series(item, derive_status=any(
+                s.watched_count for s in item.seasons.all()))
+
+        item.refresh_from_db()
+        season = Season.objects.prefetch_related("episodes").get(pk=season.pk)
+        return Response({
+            "season": SeasonSerializer(season).data,
+            "series": _series_summary(item),
+            "created": created,
+            "updated": updated,
+            "warnings": warnings,
+        })
 
 
 class EpisodeActionMixin:
@@ -172,6 +297,40 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         # "id" as a tie-breaker keeps page boundaries stable when many rows
         # share the same value (e.g. items created in one bulk import).
         return qs.order_by(ordering, "id")
+
+    @action(detail=True, methods=["post"], url_path="refresh-seasons")
+    def refresh_seasons(self, request, pk=None):
+        """Add placeholder seasons IMDb lists but we lack (one request).
+
+        Never deletes or changes seasons. Updates ``episodes_total``.
+        """
+        item = self.get_object()
+        if item.media_type != "series":
+            return _bad_request("Only series have seasons")
+        try:
+            listing = adapter.scrape_season_list(item.imdb_id)
+        except adapter.ImdbScrapeError as exc:
+            return _imdb_error(exc)
+
+        created = []
+        with transaction.atomic():
+            for number in listing["season_numbers"]:
+                if not number.isdigit():  # IMDb also lists "unknown"
+                    continue
+                _, was_created = Season.objects.get_or_create(
+                    media_item=item, season_number=int(number),
+                    defaults={"title": f"Season {number}"})
+                if was_created:
+                    created.append(int(number))
+            if listing["episode_total"] is not None:
+                item.episodes_total = listing["episode_total"]
+                item.save(update_fields=["episodes_total", "updated_at"])
+        item = self.get_queryset().get(pk=item.pk)
+        return Response({
+            "created": created,
+            "series": self.get_serializer(item).data,
+            "warnings": listing["warnings"],
+        })
 
     @action(detail=False, methods=["post"], url_path="bulk-delete")
     def bulk_delete(self, request):

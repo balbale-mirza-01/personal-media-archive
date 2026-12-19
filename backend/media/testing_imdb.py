@@ -49,6 +49,25 @@ def _guide_page():
     ]}}}}
 
 
+def _episodes_page(rows, has_next=False):
+    """rows: [{"episode": 1, "id": "tt1", "title": "Pilot", "rating": 8.1,
+    "votes": 10, "date": (2008, 1, 20), "season": "1"}]"""
+    items = []
+    for row in rows:
+        item = {"id": row.get("id", f"tt9{str(row['episode']).zfill(6)}"),
+                "season": str(row.get("season", "1")),
+                "episode": str(row["episode"]),
+                "titleText": row.get("title", f"Ep {row['episode']}"),
+                "aggregateRating": row.get("rating"),
+                "voteCount": row.get("votes")}
+        if row.get("date"):
+            year, month, day = row["date"]
+            item["releaseDate"] = {"year": year, "month": month, "day": day}
+        items.append(item)
+    return {"props": {"pageProps": {"contentData": {"section": {
+        "episodes": {"items": items, "total": len(items), "hasNextPage": has_next}}}}}}
+
+
 TITLES = {
     "tt0133093": {"title": "The Matrix", "year": 1999,
                   "genres": ["Action", "Sci-Fi"],
@@ -62,7 +81,10 @@ TITLES = {
 
 class FakeImdbMixin:
     """Mix into a TestCase. Change ``self.titles`` or set ``self.block`` to a
-    set of page names ("title", "parental_guide") of ids to block."""
+    set of (imdb id, page) pairs to block, for example ("tt0903747", "title").
+    Season pages: ``self.episodes[("tt0903747", "1")] = [{"episode": 1, ...}]``
+    (see ``_episodes_page``); an unset season has no episodes. A page label is
+    "episodes_<season>"."""
 
     def setUp(self):
         super().setUp()
@@ -79,6 +101,8 @@ class FakeImdbMixin:
 
         self.titles = {k: dict(v) for k, v in TITLES.items()}
         self.block = set()   # {("tt...", "title")}
+        self.episodes = {}   # {("tt...", "1"): [row, ...]}
+        self.episodes_have_next = set()
         self.requests = []
 
         def next_data(client, url, label):
@@ -90,6 +114,10 @@ class FakeImdbMixin:
                 raise imdb_scraper.NotFoundError("HTTP 404")
             if label == "title":
                 return _title_page(self.titles[imdb_id])
+            if label.startswith("episodes"):
+                key = (imdb_id, label.partition("_")[2])
+                return _episodes_page(
+                    self.episodes.get(key, []), key in self.episodes_have_next)
             return _guide_page()
 
         def suggest(query, timeout=15):

@@ -160,7 +160,11 @@ class Season(TimestampedModel):
     overview = models.TextField(blank=True)
     poster_url = models.URLField(max_length=500, blank=True)
 
-    # Bottom-up rollups (recomputed whenever episodes change)
+    # When the episode list was last fetched from IMDb (NULL: never).
+    episodes_synced_at = models.DateTimeField(null=True, blank=True)
+
+    # Bottom-up rollups (recomputed whenever episodes change). Episode 0
+    # (un-aired, see selectors.UNAIRED_EPISODE) is not counted in them.
     avg_imdb_rating = models.FloatField(null=True, blank=True)
     watched_count = models.IntegerField(default=0)
     episode_count = models.IntegerField(default=0)
