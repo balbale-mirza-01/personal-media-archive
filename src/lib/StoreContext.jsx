@@ -27,7 +27,7 @@ import {
 import {
   mediaFromApi,
   mediaToApi,
-  mediaCoreToApi,
+  mediaPatchToApi,
   genreFromApi,
   genreToApi,
   tagFromApi,
@@ -208,12 +208,7 @@ export function StoreProvider({ children }) {
   const updateMedia = useCallback(
     async (id, patch) => {
       if (modeRef.current === "api") {
-        const hasRelations =
-          patch.seasons || patch.files || patch.cast || patch.crew;
-        const payload = hasRelations
-          ? mediaToApi({ ...(patch.id ? patch : { id, ...patch }), ...patch })
-          : mediaCoreToApi(patch);
-        const updated = await mediaApi.update(id, payload);
+        const updated = await mediaApi.patch(id, mediaPatchToApi(patch));
         const item = mediaFromApi(updated);
         update((d) => {
           const i = d.media.findIndex((m) => m.id === String(id));

@@ -368,10 +368,10 @@ function OverviewTab({ media, db }) {
 }
 
 function ParentsGuideTab({ media, updateMedia }) {
-  const [notes, setNotes] = useState(media.personal_parental_notes || "");
+  const [notes, setNotes] = useState(media.parental_notes || "");
   const [saved, setSaved] = useState(false);
   const save = () => {
-    updateMedia(media.id, { personal_parental_notes: notes });
+    updateMedia(media.id, { parental_notes: notes });
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   };

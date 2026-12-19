@@ -471,7 +471,7 @@ export default function Scan() {
       countries: [],
       mpa_rating: "",
       parents_guide_notes: {},
-      personal_parental_notes: "",
+      parental_notes: "",
       watch_status: "unwatched",
       notes: `Imported via bulk match from "${m.source_query}"`,
       genre_ids: [],

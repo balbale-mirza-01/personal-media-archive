@@ -41,8 +41,10 @@ export function mediaFromApi(item) {
     imdb_votes: item.imdb_votes ?? null,
     personal_rating: item.personal_rating ?? 0,
     watch_status: item.watch_status || "unwatched",
-    watchlist_context: item.watchlist_context || "none",
-    watchlist_added_at: item.watchlist_added_at || null,
+    // The API uses "none" for "not on a watchlist"; the UI expects empty.
+    watchlist_context:
+      item.watchlist_context === "none" ? null : item.watchlist_context || null,
+    watchlist_added_at: item.watchlist_added_at?.slice(0, 10) || null,
     parents_guide_notes: item.parents_guide_notes || {},
     parents_guide_structured: item.parents_guide || {},
     parental_notes: item.parental_notes || "",
@@ -107,10 +109,44 @@ export function mediaCoreToApi(m) {
     personal_rating: m.personal_rating || null,
     watch_status: m.watch_status || "unwatched",
     watchlist_context: m.watchlist_context || "none",
-    parents_guide: m.parents_guide_notes || {},
+    parents_guide_notes: m.parents_guide_notes || {},
     parental_notes: m.parental_notes || "",
     notes: m.notes || "",
   };
+}
+
+// UI field -> API field, for the ones whose names differ.
+const RENAMED_FIELDS = {
+  type: "media_type",
+  title_english: "title_en",
+  release_year: "year",
+  runtime: "runtime_minutes",
+  plot_summary: "synopsis",
+};
+
+// Payload for a partial update: only what is in `patch` is sent, so the
+// server keeps every other field as it is.
+export function mediaPatchToApi(patch) {
+  const core = mediaCoreToApi(patch);
+  const payload = {};
+  for (const key of Object.keys(patch)) {
+    const apiKey = RENAMED_FIELDS[key] || key;
+    if (apiKey in core) payload[apiKey] = core[apiKey];
+  }
+  if ("watchlist_added_at" in patch) {
+    payload.watchlist_added_at = patch.watchlist_added_at || null;
+  }
+  if ("cast" in patch || "crew" in patch) {
+    // Credits are replaced as a whole, so cast and crew go together.
+    payload.credit_payloads = mediaToApi(patch).credit_payloads;
+  }
+  if ("seasons" in patch) {
+    payload.season_payloads = (patch.seasons || []).map(seasonToPayload);
+  }
+  if ("files" in patch) {
+    payload.file_payloads = (patch.files || []).map(fileToPayload);
+  }
+  return payload;
 }
 
 // ---------- Seasons / Episodes ----------

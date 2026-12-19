@@ -324,9 +324,15 @@ class MediaItemSerializer(serializers.ModelSerializer):
         return instance
 
     def update(self, instance, validated_data):
-        if "watchlist_context" in validated_data and \
-                validated_data["watchlist_context"] not in ("none", "", None) and \
-                instance.watchlist_context != validated_data["watchlist_context"]:
+        context = validated_data.get("watchlist_context")
+        if context == "none":
+            validated_data["watchlist_added_at"] = None
+        elif (
+            context
+            and context != instance.watchlist_context
+            and not validated_data.get("watchlist_added_at")
+        ):
+            # Keep a date picked by the user; otherwise it was added now.
             validated_data["watchlist_added_at"] = timezone.now()
         instance = super().update(instance, validated_data)
         self._apply_relations(instance)
