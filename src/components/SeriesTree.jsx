@@ -32,7 +32,7 @@ export function SeriesTree({ media }) {
                 {season.title}
               </span>
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                {season.release_year}
+                {season.year}
               </span>
               <div className="ml-auto flex items-center gap-3">
                 {sProg.avgRating && (
@@ -66,12 +66,19 @@ export function SeriesTree({ media }) {
   );
 }
 
+// IMDb lists an un-aired episode as number 0. No file is expected for it, so it
+// cannot be marked watched and is left out of every count.
+const isUnaired = (episode) => episode.episode_number === 0;
+
 function EpisodeRow({ mediaId, episode }) {
   const { setEpisodeStatus } = useStore();
-  const watched = episode.watch_status === "watched";
+  const unaired = isUnaired(episode);
+  const watched = !unaired && episode.watch_status === "watched";
   return (
     <div className="flex items-center gap-3 px-4 py-2.5 pl-12 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
       <button
+        disabled={unaired}
+        title={unaired ? "Un-aired, no file expected" : undefined}
         onClick={() =>
           setEpisodeStatus(
             mediaId,
@@ -81,6 +88,7 @@ function EpisodeRow({ mediaId, episode }) {
         }
         className={cn(
           "flex h-6 w-6 items-center justify-center rounded-md border transition-colors",
+          unaired && "cursor-not-allowed opacity-40",
           watched
             ? "bg-teal-500 border-teal-500 text-white"
             : "border-slate-300 dark:border-slate-600 text-transparent hover:border-teal-400",
@@ -89,20 +97,27 @@ function EpisodeRow({ mediaId, episode }) {
         <Eye className={cn("h-3.5 w-3.5", watched ? "text-white" : "hidden")} />
       </button>
       <span className="text-xs font-mono text-slate-400 dark:text-slate-500 w-8 shrink-0">
-        E{String(episode.number).padStart(2, "0")}
+        E{String(episode.episode_number).padStart(2, "0")}
       </span>
       <span className="text-sm text-foreground flex-1 truncate">
         {episode.title}
       </span>
+      {unaired && (
+        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+          Un-aired, no file expected
+        </span>
+      )}
       {episode.imdb_rating && (
         <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
           <Star className="h-3 w-3 fill-amber-400 text-amber-400" />{" "}
           {episode.imdb_rating}
         </span>
       )}
-      <span className="text-xs text-slate-400 dark:text-slate-500">
-        {episode.runtime}m
-      </span>
+      {episode.runtime && (
+        <span className="text-xs text-slate-400 dark:text-slate-500">
+          {episode.runtime}m
+        </span>
+      )}
       <span className="text-xs text-slate-400 dark:text-slate-500 font-mono hidden sm:inline">
         {episode.imdb_id}
       </span>
@@ -111,7 +126,7 @@ function EpisodeRow({ mediaId, episode }) {
 }
 
 function seasonProgress(season) {
-  const eps = season.episodes || [];
+  const eps = (season.episodes || []).filter((e) => !isUnaired(e));
   const watched = eps.filter((e) => e.watch_status === "watched").length;
   const rated = eps.filter((e) => e.imdb_rating);
   const avg = rated.length

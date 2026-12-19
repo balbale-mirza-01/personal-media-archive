@@ -19,7 +19,7 @@ from .models import (
     Credit, Episode, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag,
 )
 from .scanner import scan_directory
-from .selectors import recompute_season, recompute_series
+from .selectors import UNAIRED_EPISODE, recompute_season, recompute_series
 from .serializers import (
     BulkImportSerializer,
     GenreSerializer,
@@ -391,6 +391,8 @@ def episode_toggle(request, pk):
     from .models import Episode
 
     ep = Episode.objects.get(pk=pk)
+    if ep.episode_number == UNAIRED_EPISODE:
+        return _bad_request("Episode 0 is un-aired and cannot be marked watched")
     ep.watch_status = "watched" if ep.watch_status != "watched" else "unwatched"
     ep.save(update_fields=["watch_status", "updated_at"])
     recompute_season(ep.season)

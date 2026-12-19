@@ -161,6 +161,17 @@ class FetchEpisodesTests(SeriesApiCase):
         self.assertEqual((self.season.episode_count, self.season.watched_count), (2, 0))
         self.assertEqual(self.item.watch_status, "unwatched")
 
+    def test_unaired_episode_cannot_be_toggled(self):
+        ep0 = Episode.objects.create(season=self.season, episode_number=0)
+        response = self.client.post(f"/api/episodes/{ep0.pk}/toggle/")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["code"], "bad_request")
+        ep0.refresh_from_db()
+        self.assertEqual(ep0.watch_status, "unwatched")
+        ep1 = Episode.objects.create(season=self.season, episode_number=1)
+        self.assertEqual(
+            self.client.post(f"/api/episodes/{ep1.pk}/toggle/").status_code, 200)
+
     def test_rollups_ignore_episode_zero_ratings(self):
         Episode.objects.create(season=self.season, episode_number=0, imdb_rating=1.0)
         Episode.objects.create(season=self.season, episode_number=1, imdb_rating=8.0)
