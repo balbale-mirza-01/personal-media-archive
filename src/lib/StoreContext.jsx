@@ -6,15 +6,12 @@ import React, {
   useCallback,
   useRef,
 } from "react";
-import {
-  loadDB,
-  saveDB,
-  resetDB,
-  uid,
-  emptyDb,
-  emptyMediaDefaults,
-} from "./store";
-import { getToken } from "@/api/client";
+import { saveDB, uid, emptyDb, emptyMediaDefaults } from "./store";
+import { getToken, setToken } from "@/api/client";
+import { getDemoUser } from "./demoAuth";
+import { pingBackend } from "./backendStatus";
+import { OfflineReadOnlyError } from "./errors";
+import { saveSnapshot, loadSnapshot, clearSnapshot } from "./offlineStore";
 import {
   mediaApi,
   genreApi,
@@ -23,6 +20,8 @@ import {
   driveApi,
   episodeApi,
   seriesApi,
+  snapshotApi,
+  authApi,
   bulkApi,
 } from "@/api/endpoints";
 import {
@@ -59,80 +58,201 @@ function migrate(db) {
   return changed ? db : null;
 }
 
+// The rows of /api/snapshot/ (or of an offline copy) as the app's db shape.
+function dbFromSnapshot(snap) {
+  return {
+    media: (snap.media || []).map(mediaFromApi),
+    genres: (snap.genres || []).map(genreFromApi),
+    tags: (snap.tags || []).map(tagFromApi),
+    persons: (snap.persons || []).map(personFromApi),
+    hardDrives: (snap.hard_drives || []).map(driveFromApi),
+  };
+}
+
+// The whole archive from the backend. Falls back to the list endpoints when
+// the backend predates /api/snapshot/.
+async function fetchSnapshot() {
+  try {
+    return await snapshotApi.get();
+  } catch (e) {
+    if (e?.status !== 404) throw e;
+  }
+  const [media, genres, tags, persons, drives] = await Promise.all([
+    mediaApi.list(),
+    genreApi.list(),
+    tagApi.list(),
+    personApi.list(),
+    driveApi.list(),
+  ]);
+  return {
+    schema_version: 1,
+    generated_at: new Date().toISOString(),
+    media,
+    genres,
+    tags,
+    persons,
+    hard_drives: drives,
+  };
+}
+
+const SNAPSHOT_SAVE_DELAY_MS = 3000; // after the last write
+const SNAPSHOT_REFRESH_MS = 10 * 60 * 1000; // while the tab is visible
+const RECONNECT_POLL_MS = 30 * 1000; // while offline and the tab is visible
+
 export function StoreProvider({ children }) {
-  const [db, setDb] = useState(() => {
-    const loaded = loadDB();
-    return migrate(loaded) || loaded;
-  });
-  // "local" = localStorage prototype store | "api" = Django DRF backend
-  const [mode, setMode] = useState("local");
+  const [db, setDb] = useState(() => emptyDb());
+  // "api"     = live data from the Django backend (writable)
+  // "offline" = read-only copy from IndexedDB (backend not reachable)
+  // "local"   = legacy writable browser store; only entered by importData()
+  const [mode, setMode] = useState("offline");
   const [ready, setReady] = useState(false);
   const [syncError, setSyncError] = useState(null);
+  // {synced_at, generated_at, counts} of the stored offline copy, or null.
+  const [snapshotMeta, setSnapshotMeta] = useState(null);
+  // True when offline and no copy has ever been stored.
+  const [noSnapshot, setNoSnapshot] = useState(false);
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
-  const update = useCallback((updater) => {
-    setDb((prev) =>
-      typeof updater === "function" ? updater(structuredClone(prev)) : updater,
-    );
+  // Every write goes through this first: the offline copy is read-only.
+  const assertWritable = useCallback(() => {
+    if (modeRef.current === "offline") throw new OfflineReadOnlyError();
   }, []);
 
-  // Persist to localStorage only in local mode (API mode is server-owned).
+  // ---- Keep the stored offline copy current ----
+  // After a write (once things are quiet for a moment) pull the whole archive
+  // again and store it, so the copy matches the server, not our own guess.
+  const saveTimer = useRef(null);
+  const scheduleSnapshotSave = useCallback(() => {
+    if (modeRef.current !== "api") return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(async () => {
+      if (modeRef.current !== "api") return;
+      try {
+        setSnapshotMeta(await saveSnapshot(await fetchSnapshot()));
+      } catch {
+        /* the previous copy stays; the next write or refresh tries again */
+      }
+    }, SNAPSHOT_SAVE_DELAY_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(saveTimer.current), []);
+
+  const update = useCallback(
+    (updater) => {
+      setDb((prev) =>
+        typeof updater === "function"
+          ? updater(structuredClone(prev))
+          : updater,
+      );
+      scheduleSnapshotSave();
+    },
+    [scheduleSnapshotSave],
+  );
+
+  // Persist to localStorage only in the legacy local mode.
   useEffect(() => {
     if (modeRef.current === "local") saveDB(db);
   }, [db, mode]);
 
-  // ---- Hydration: try the DRF backend first, fall back to localStorage ----
-  useEffect(() => {
-    let cancelled = false;
-    async function hydrate() {
-      if (getToken()) {
-        try {
-          const [media, genres, tags, persons, drives] = await Promise.all([
-            mediaApi.list(),
-            genreApi.list(),
-            tagApi.list(),
-            personApi.list(),
-            driveApi.list(),
-          ]);
-          if (cancelled) return;
-          setDb({
-            media: media.map(mediaFromApi),
-            genres: genres.map(genreFromApi),
-            tags: tags.map(tagFromApi),
-            persons: persons.map(personFromApi),
-            hardDrives: drives.map(driveFromApi),
-          });
-          setMode("api");
-          setSyncError(null);
-          setReady(true);
-          return;
-        } catch (e) {
-          if (cancelled) return;
-          setSyncError(e?.message || "Backend unreachable");
+  // ---- The one loader: backend if reachable, else the stored copy ----
+  const prevToken = useRef(getToken());
+  const adoptToken = (token) => {
+    prevToken.current = token; // so the token watcher below does not re-load
+    setToken(token);
+  };
+  // Signs in again with the demo account the user logged in with.
+  const demoLogin = async () => {
+    const user = getDemoUser();
+    if (!user?.role) return false;
+    try {
+      const res = await authApi.token(user.role, "demo1234");
+      if (res?.token) {
+        adoptToken(res.token);
+        return true;
+      }
+    } catch {
+      /* backend not reachable */
+    }
+    return false;
+  };
+
+  const loadSeq = useRef(0);
+  const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
+    let snap = null;
+    let failure = null;
+    if (!getToken()) await demoLogin();
+    if (getToken()) {
+      try {
+        snap = await fetchSnapshot();
+      } catch (e) {
+        if (e?.status === 401) {
+          // Token no longer valid (for example a reset database).
+          adoptToken(null);
+          if (await demoLogin()) {
+            try {
+              snap = await fetchSnapshot();
+            } catch (e2) {
+              failure = e2;
+            }
+          }
+        } else {
+          failure = e;
         }
       }
-      const loaded = loadDB();
-      if (!cancelled) {
-        setDb(migrate(loaded) || loaded);
-        setMode("local");
-        setReady(true);
-      }
     }
-    hydrate();
-    return () => {
-      cancelled = true;
-    };
+    if (seq !== loadSeq.current) return null; // a newer load took over
+
+    if (snap) {
+      let storeError = null;
+      try {
+        setSnapshotMeta(await saveSnapshot(snap));
+      } catch (e) {
+        storeError = `Offline copy not saved: ${e.message}`;
+      }
+      if (seq !== loadSeq.current) return null;
+      setDb(dbFromSnapshot(snap));
+      setMode("api");
+      setNoSnapshot(false);
+      setSyncError(storeError);
+      setReady(true);
+      return { mode: "api", db: dbFromSnapshot(snap) };
+    }
+
+    // Backend not reachable: open the stored copy, read-only.
+    let stored = null;
+    let storeError = null;
+    try {
+      stored = await loadSnapshot();
+    } catch (e) {
+      storeError = e.message;
+    }
+    if (seq !== loadSeq.current) return null;
+    const offlineDb = stored ? dbFromSnapshot(stored) : emptyDb();
+    setDb(offlineDb);
+    setSnapshotMeta(stored ? stored.meta : null);
+    setNoSnapshot(!stored);
+    setMode("offline");
+    setSyncError(
+      storeError || failure?.message || (getToken() ? null : "Not signed in"),
+    );
+    setReady(true);
+    return { mode: "offline", db: offlineDb };
+    // demoLogin and adoptToken only use refs and module functions
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Re-hydrate whenever the API token appears/disappears (login/logout).
-  const prevToken = useRef(getToken());
+  const [hydrateTick, setHydrateTick] = useState(0);
+  useEffect(() => {
+    load();
+  }, [load, hydrateTick]);
+
+  // Re-load whenever the API token appears or disappears (login/logout).
   useEffect(() => {
     const check = () => {
       const t = getToken();
       if (t !== prevToken.current) {
         prevToken.current = t;
-        setMode((m) => m + 0); // force effect re-run below via state tick
         setHydrateTick((x) => x + 1);
       }
     };
@@ -143,51 +263,44 @@ export function StoreProvider({ children }) {
       window.removeEventListener("focus", check);
     };
   }, []);
-  const [hydrateTick, setHydrateTick] = useState(0);
+
+  // While online: refresh the data and the stored copy every 10 minutes.
   useEffect(() => {
-    if (hydrateTick === 0) return; // initial run handled above
-    let cancelled = false;
-    async function hydrate() {
-      if (getToken()) {
-        try {
-          const [media, genres, tags, persons, drives] = await Promise.all([
-            mediaApi.list(),
-            genreApi.list(),
-            tagApi.list(),
-            personApi.list(),
-            driveApi.list(),
-          ]);
-          if (cancelled) return;
-          setDb({
-            media: media.map(mediaFromApi),
-            genres: genres.map(genreFromApi),
-            tags: tags.map(tagFromApi),
-            persons: persons.map(personFromApi),
-            hardDrives: drives.map(driveFromApi),
-          });
-          setMode("api");
-          setSyncError(null);
-          return;
-        } catch (e) {
-          if (cancelled) return;
-          setSyncError(e?.message || "Backend unreachable");
-        }
-      }
-      const loaded = loadDB();
-      if (!cancelled) {
-        setDb(migrate(loaded) || loaded);
-        setMode("local");
-      }
+    if (mode !== "api") return;
+    const iv = setInterval(() => {
+      if (!document.hidden) load();
+    }, SNAPSHOT_REFRESH_MS);
+    return () => clearInterval(iv);
+  }, [mode, load]);
+
+  // While offline: look for the backend every 30 seconds and switch back.
+  const [reconnecting, setReconnecting] = useState(false);
+  const reconnect = useCallback(async () => {
+    setReconnecting(true);
+    try {
+      return await load();
+    } finally {
+      setReconnecting(false);
     }
-    hydrate();
-    return () => {
-      cancelled = true;
+  }, [load]);
+  useEffect(() => {
+    if (mode !== "offline" || !ready) return;
+    const tryReconnect = async () => {
+      if (document.hidden) return;
+      if (await pingBackend()) load();
     };
-  }, [hydrateTick]);
+    const iv = setInterval(tryReconnect, RECONNECT_POLL_MS);
+    window.addEventListener("online", tryReconnect);
+    return () => {
+      clearInterval(iv);
+      window.removeEventListener("online", tryReconnect);
+    };
+  }, [mode, ready, load]);
 
   // ================= Media CRUD =================
   const addMedia = useCallback(
     async (media) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const created = await mediaApi.create(mediaToApi(media));
         const item = mediaFromApi(created);
@@ -209,6 +322,7 @@ export function StoreProvider({ children }) {
 
   const updateMedia = useCallback(
     async (id, patch) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const updated = await mediaApi.patch(id, mediaPatchToApi(patch));
         const item = mediaFromApi(updated);
@@ -230,6 +344,7 @@ export function StoreProvider({ children }) {
 
   const deleteMedia = useCallback(
     async (id) => {
+      assertWritable();
       if (modeRef.current === "api") {
         await mediaApi.remove(id);
       }
@@ -243,6 +358,7 @@ export function StoreProvider({ children }) {
 
   const setEpisodeStatus = useCallback(
     async (mediaId, episodeId, status) => {
+      assertWritable();
       if (modeRef.current === "api") {
         await episodeApi.toggle(episodeId, status);
         // Refresh just this item so season/series rollups stay authoritative.
@@ -278,6 +394,7 @@ export function StoreProvider({ children }) {
   // Both need the backend (the scraper lives there).
   const refreshSeasons = useCallback(
     async (mediaId) => {
+      assertWritable();
       if (modeRef.current !== "api")
         throw new Error("Loading seasons from IMDb needs the backend.");
       const data = await seriesApi.refreshSeasons(mediaId);
@@ -294,6 +411,7 @@ export function StoreProvider({ children }) {
 
   const fetchSeasonEpisodes = useCallback(
     async (mediaId, seasonId) => {
+      assertWritable();
       if (modeRef.current !== "api")
         throw new Error("Loading episodes from IMDb needs the backend.");
       const data = await seriesApi.fetchSeason(seasonId);
@@ -320,6 +438,7 @@ export function StoreProvider({ children }) {
   // ================= Genre CRUD =================
   const addGenre = useCallback(
     async (g) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = genreFromApi(await genreApi.create(genreToApi(g)));
         update((d) => {
@@ -339,6 +458,7 @@ export function StoreProvider({ children }) {
   );
   const updateGenre = useCallback(
     async (id, patch) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = genreFromApi(await genreApi.update(id, genreToApi(patch)));
         update((d) => {
@@ -358,6 +478,7 @@ export function StoreProvider({ children }) {
   );
   const deleteGenre = useCallback(
     async (id) => {
+      assertWritable();
       if (modeRef.current === "api") {
         try {
           await genreApi.remove(id);
@@ -382,6 +503,7 @@ export function StoreProvider({ children }) {
   // ================= Person CRUD =================
   const addPerson = useCallback(
     async (p) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = personFromApi(await personApi.create(personToApi(p)));
         update((d) => {
@@ -401,6 +523,7 @@ export function StoreProvider({ children }) {
   );
   const updatePerson = useCallback(
     async (id, patch) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = personFromApi(
           await personApi.update(id, personToApi(patch)),
@@ -422,6 +545,7 @@ export function StoreProvider({ children }) {
   );
   const deletePerson = useCallback(
     async (id) => {
+      assertWritable();
       if (modeRef.current === "api") {
         try {
           await personApi.remove(id);
@@ -445,6 +569,7 @@ export function StoreProvider({ children }) {
   // ================= Hard drive CRUD =================
   const addHardDrive = useCallback(
     async (h) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = driveFromApi(await driveApi.create(driveToApi(h)));
         update((d) => {
@@ -464,6 +589,7 @@ export function StoreProvider({ children }) {
   );
   const updateHardDrive = useCallback(
     async (id, patch) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = driveFromApi(await driveApi.update(id, driveToApi(patch)));
         update((d) => {
@@ -483,6 +609,7 @@ export function StoreProvider({ children }) {
   );
   const deleteHardDrive = useCallback(
     async (id) => {
+      assertWritable();
       if (modeRef.current === "api") {
         try {
           await driveApi.remove(id);
@@ -501,6 +628,7 @@ export function StoreProvider({ children }) {
   // ================= Tag CRUD =================
   const addTag = useCallback(
     async (t) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = tagFromApi(await tagApi.create(tagToApi(t)));
         update((d) => {
@@ -520,6 +648,7 @@ export function StoreProvider({ children }) {
   );
   const updateTag = useCallback(
     async (id, patch) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = tagFromApi(await tagApi.update(id, tagToApi(patch)));
         update((d) => {
@@ -539,6 +668,7 @@ export function StoreProvider({ children }) {
   );
   const deleteTag = useCallback(
     async (id) => {
+      assertWritable();
       if (modeRef.current === "api") {
         try {
           await tagApi.remove(id);
@@ -559,6 +689,7 @@ export function StoreProvider({ children }) {
   );
   const bulkAddTags = useCallback(
     async (mediaIds, tagIds) => {
+      assertWritable();
       if (modeRef.current === "api") {
         await mediaApi.bulkAddTags(mediaIds, tagIds.map(Number));
       }
@@ -580,6 +711,7 @@ export function StoreProvider({ children }) {
   // Bulk genre move/delete used by Catalog selection toolbar
   const bulkDeleteMedia = useCallback(
     async (ids) => {
+      assertWritable();
       if (modeRef.current === "api") {
         await mediaApi.bulkDelete(ids);
       }
@@ -592,6 +724,7 @@ export function StoreProvider({ children }) {
   );
   const bulkAddGenres = useCallback(
     async (ids, genreIds) => {
+      assertWritable();
       if (modeRef.current === "api") {
         await mediaApi.bulkAddGenres(ids, genreIds.map(Number));
       }
@@ -611,6 +744,7 @@ export function StoreProvider({ children }) {
   );
   const bulkMoveFiles = useCallback(
     async (ids, hardDriveId) => {
+      assertWritable();
       if (modeRef.current === "api") {
         await mediaApi.bulkMoveFiles(ids, Number(hardDriveId));
       }
@@ -634,6 +768,7 @@ export function StoreProvider({ children }) {
 
   const toggleWatch = useCallback(
     async (id) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = mediaFromApi(await mediaApi.toggleWatch(id));
         update((d) => {
@@ -660,6 +795,7 @@ export function StoreProvider({ children }) {
 
   const setWatchlist = useCallback(
     async (id, context) => {
+      assertWritable();
       if (modeRef.current === "api") {
         const item = mediaFromApi(await mediaApi.setWatchlist(id, context));
         update((d) => {
@@ -686,43 +822,27 @@ export function StoreProvider({ children }) {
   );
 
   // ================= Sync / import / bulk import =================
-  // Pull the current data from the backend APIs and store it as the local
-  // (localStorage) version. This keeps the frontend connected to the backend:
-  // after syncing we stay in "api" mode, and the fresh copy is what the app
-  // falls back on if the backend ever becomes unreachable.
+  // Reload everything from the backend and store it as the offline copy.
   const syncLocalFromBackend = useCallback(async () => {
-    if (!getToken()) {
+    const result = await load();
+    if (!result || result.mode !== "api") {
       throw new Error("Backend not connected. Log in first, then sync.");
     }
-    let snapshot;
-    try {
-      const [media, genres, tags, persons, drives] = await Promise.all([
-        mediaApi.list(),
-        genreApi.list(),
-        tagApi.list(),
-        personApi.list(),
-        driveApi.list(),
-      ]);
-      snapshot = {
-        media: media.map(mediaFromApi),
-        genres: genres.map(genreFromApi),
-        tags: tags.map(tagFromApi),
-        persons: persons.map(personFromApi),
-        hardDrives: drives.map(driveFromApi),
-      };
-    } catch (e) {
-      setSyncError(e?.message || "Backend unreachable");
-      throw e;
+    return result.db;
+  }, [load]);
+
+  // Forget the stored offline copy (Settings). The data on screen stays.
+  const clearOfflineCopy = useCallback(async () => {
+    await clearSnapshot();
+    setSnapshotMeta(null);
+    if (modeRef.current === "offline") {
+      setDb(emptyDb());
+      setNoSnapshot(true);
     }
-    resetDB(); // drop any stale/seeded copy before writing the fresh snapshot
-    saveDB(snapshot);
-    setDb(snapshot);
-    setMode("api");
-    setSyncError(null);
-    return snapshot;
   }, []);
 
   const importData = useCallback((data) => {
+    assertWritable();
     if (data && typeof data === "object") {
       setDb((prev) => {
         const next = { ...emptyDb(), ...structuredClone(data) };
@@ -736,6 +856,7 @@ export function StoreProvider({ children }) {
   // mode: "create" | "skip" | "update" (on imdb_id / title+year duplicates)
   const bulkImportMedia = useCallback(
     async (rows, mode = "create") => {
+      assertWritable();
       if (modeRef.current === "api") {
         const res = await bulkApi.import(rows, mode);
         // Pull the affected items back from the server.
@@ -828,6 +949,13 @@ export function StoreProvider({ children }) {
     bulkImportMedia,
     syncLocalFromBackend,
     importData,
+    // offline copy
+    readOnly: mode === "offline",
+    snapshotMeta,
+    noSnapshot,
+    reconnecting,
+    reconnect,
+    clearOfflineCopy,
   };
 
   return (
