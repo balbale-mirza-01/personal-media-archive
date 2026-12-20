@@ -11,10 +11,12 @@ import {
   FileSpreadsheet,
   AlertTriangle,
   Shapes,
+  KeyRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useStore } from "@/lib/StoreContext";
 import { Modal, Field } from "./Genres";
+import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 import { formatFileSize, driveUsedSpace } from "@/lib/store";
 
 export default function Settings() {
@@ -380,6 +382,18 @@ export default function Settings() {
             );
           })}
         </div>
+      </section>
+
+      {/* IMDb connection */}
+      <section className="rounded-xl border border-border bg-card p-6">
+        <h3 className="font-semibold text-foreground flex items-center gap-2">
+          <KeyRound className="h-5 w-5 text-teal-500" /> IMDb connection
+        </h3>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-4">
+          IMDb only answers requests that carry a browser token. It is needed to
+          import titles and to load series seasons and episodes.
+        </p>
+        <ImdbCredentialsPanel />
       </section>
 
       {/* Tags */}

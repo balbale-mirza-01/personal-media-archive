@@ -100,3 +100,12 @@ export const scanApi = {
     api.post("/bulk-match/", { lines, delay_ms }),
   ingest: (selections) => api.post("/ingest/", { selections }),
 };
+
+// ---------- IMDb connection (aws-waf-token + User-Agent) ----------
+// The token can be saved and removed but the backend never returns it.
+export const imdbApi = {
+  getCredentials: () => api.get("/imdb/credentials/"),
+  setCredentials: (payload) => api.put("/imdb/credentials/", payload),
+  clearCredentials: () => api.del("/imdb/credentials/"),
+  test: (imdb_id) => api.post("/imdb/test/", imdb_id ? { imdb_id } : {}),
+};
