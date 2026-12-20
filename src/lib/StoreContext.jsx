@@ -22,10 +22,12 @@ import {
   personApi,
   driveApi,
   episodeApi,
+  seriesApi,
   bulkApi,
 } from "@/api/endpoints";
 import {
   mediaFromApi,
+  seasonFromApi,
   mediaToApi,
   mediaPatchToApi,
   genreFromApi,
@@ -268,6 +270,49 @@ export function StoreProvider({ children }) {
         }
         return d;
       });
+    },
+    [update],
+  );
+
+  // ================= Series: seasons and episodes from IMDb =================
+  // Both need the backend (the scraper lives there).
+  const refreshSeasons = useCallback(
+    async (mediaId) => {
+      if (modeRef.current !== "api")
+        throw new Error("Loading seasons from IMDb needs the backend.");
+      const data = await seriesApi.refreshSeasons(mediaId);
+      const fresh = mediaFromApi(data.series);
+      update((d) => {
+        const i = d.media.findIndex((m) => m.id === String(mediaId));
+        if (i >= 0) d.media[i] = fresh;
+        return d;
+      });
+      return { created: data.created || [], warnings: data.warnings || [] };
+    },
+    [update],
+  );
+
+  const fetchSeasonEpisodes = useCallback(
+    async (mediaId, seasonId) => {
+      if (modeRef.current !== "api")
+        throw new Error("Loading episodes from IMDb needs the backend.");
+      const data = await seriesApi.fetchSeason(seasonId);
+      const season = seasonFromApi(data.season);
+      update((d) => {
+        const m = d.media.find((x) => x.id === String(mediaId));
+        if (!m) return d;
+        const i = (m.seasons || []).findIndex((s) => s.id === season.id);
+        if (i >= 0) m.seasons[i] = season;
+        m.watch_status = data.series.watch_status;
+        m.imdb_rating = data.series.imdb_rating;
+        m.episodes_total = data.series.episodes_total;
+        return d;
+      });
+      return {
+        created: data.created,
+        updated: data.updated,
+        warnings: data.warnings || [],
+      };
     },
     [update],
   );
@@ -760,6 +805,8 @@ export function StoreProvider({ children }) {
     updateMedia,
     deleteMedia,
     setEpisodeStatus,
+    refreshSeasons,
+    fetchSeasonEpisodes,
     toggleWatch,
     setWatchlist,
     addGenre,

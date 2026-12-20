@@ -172,6 +172,16 @@ def _merge_episodes(season, fetched, warnings):
     return created, updated
 
 
+def _fill_season_year(season):
+    """IMDb pages give no season year: use the earliest episode air date."""
+    if season.year:
+        return
+    first = season.episodes.exclude(air_date=None).order_by("air_date").first()
+    if first:
+        season.year = first.air_date.year
+        season.save(update_fields=["year", "updated_at"])
+
+
 def _air_date(text):
     """IMDb gives YYYY, YYYY-MM or YYYY-MM-DD; only a full date fits a DateField."""
     try:
@@ -216,6 +226,7 @@ class SeasonViewSet(viewsets.ModelViewSet):
                 warnings.append(
                     f"IMDb listed no episodes for season {season.season_number}; "
                     "it is not marked as loaded")
+            _fill_season_year(season)
             recompute_season(season)
             # New episodes start unwatched: only derive the series status when
             # something is watched, so a status set by hand is not reset.

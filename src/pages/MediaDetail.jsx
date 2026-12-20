@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { MediaFormModal } from "@/components/MediaFormModal";
 import { useStore } from "@/lib/StoreContext";
-import { SeriesTree } from "@/components/SeriesTree";
+import { SeriesSection } from "@/components/SeriesSection";
 import { WatchlistAddButton } from "@/components/WatchlistAddButton";
 import {
   QualityBadge,
@@ -302,7 +302,7 @@ function OverviewTab({ media, db }) {
             </p>
           </div>
         )}
-        {media.type === "series" && <SeriesTree media={media} />}
+        {media.type === "series" && <SeriesSection media={media} />}
       </div>
       <div className="space-y-4">
         <div className="rounded-xl border border-border bg-card p-5">

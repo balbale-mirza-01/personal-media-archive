@@ -39,6 +39,7 @@ export function mediaFromApi(item) {
     tags: item.tags || [],
     imdb_rating: item.imdb_rating ?? null,
     imdb_votes: item.imdb_votes ?? null,
+    episodes_total: item.episodes_total ?? null,
     personal_rating: item.personal_rating ?? 0,
     watch_status: item.watch_status || "unwatched",
     // The API uses "none" for "not on a watchlist"; the UI expects empty.
@@ -151,7 +152,7 @@ export function mediaPatchToApi(patch) {
 
 // ---------- Seasons / Episodes ----------
 
-function seasonFromApi(s) {
+export function seasonFromApi(s) {
   return {
     id: String(s.id),
     season_number: s.season_number,
@@ -163,6 +164,7 @@ function seasonFromApi(s) {
     avg_imdb_rating: s.avg_imdb_rating ?? null,
     watched_count: s.watched_count ?? 0,
     episode_count: s.episode_count ?? 0,
+    episodes_synced_at: s.episodes_synced_at || null,
     episodes: (s.episodes || []).map((e) => ({
       id: String(e.id),
       episode_number: e.episode_number,

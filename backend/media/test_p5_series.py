@@ -111,6 +111,17 @@ class FetchEpisodesTests(SeriesApiCase):
         self.item.refresh_from_db()
         self.assertEqual(self.item.watch_status, "watching")
 
+    def test_season_year_comes_from_the_earliest_air_date_when_blank(self):
+        self.episodes[(SERIES, "1")] = [
+            row(2, date=(2009, 3, 1)), row(1, date=(2008, 1, 20))]
+        self.assertEqual(self.fetch()["season"]["year"], 2008)
+
+    def test_season_year_already_set_is_kept(self):
+        self.season.year = 2000
+        self.season.save()
+        self.episodes[(SERIES, "1")] = [row(1, date=(2008, 1, 20))]
+        self.assertEqual(self.fetch()["season"]["year"], 2000)
+
     def test_series_imdb_rating_is_kept(self):
         self.episodes[(SERIES, "1")] = [row(1, rating=1.0), row(2, rating=2.0)]
         data = self.fetch()

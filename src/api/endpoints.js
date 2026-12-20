@@ -109,3 +109,10 @@ export const imdbApi = {
   clearCredentials: () => api.del("/imdb/credentials/"),
   test: (imdb_id) => api.post("/imdb/test/", imdb_id ? { imdb_id } : {}),
 };
+
+// ---------- Series: seasons and episodes on demand ----------
+export const seriesApi = {
+  refreshSeasons: (mediaId) =>
+    api.post(`/media-items/${mediaId}/refresh-seasons/`),
+  fetchSeason: (seasonId) => api.post(`/seasons/${seasonId}/fetch-episodes/`),
+};
