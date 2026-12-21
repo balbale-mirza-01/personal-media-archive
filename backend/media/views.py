@@ -1,4 +1,7 @@
 """DRF viewsets & API views for Media KArchive."""
+import re
+from datetime import date
+
 from django.contrib.auth import authenticate
 from django.db import transaction
 from django.utils import timezone
@@ -9,11 +12,14 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from .bulk_match import bulk_match_lines
+from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
-from .models import Credit, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag
+from .models import (
+    Episode, Genre, HardDrive, MediaItem, Person, Season, Tag,
+)
 from .scanner import scan_directory
-from .selectors import recompute_season, recompute_series
+from .selectors import UNAIRED_EPISODE, recompute_season, recompute_series
 from .serializers import (
     BulkImportSerializer,
     GenreSerializer,
@@ -96,6 +102,94 @@ class PersonViewSet(viewsets.ModelViewSet):
         return Response(MediaItemSerializer(items, many=True).data)
 
 
+def _series_summary(item):
+    return {
+        "id": str(item.id),
+        "watch_status": item.watch_status,
+        "imdb_rating": item.imdb_rating,
+        "episodes_total": item.episodes_total,
+    }
+
+
+def _is_placeholder_title(title):
+    title = (title or "").strip()
+    return not title or re.fullmatch(r"episode\s+\d+", title, re.IGNORECASE) is not None
+
+
+def _merge_episodes(season, fetched, warnings):
+    """Upsert IMDb's episodes into ``season`` by episode number.
+
+    Always refreshes the IMDb rating and votes (when IMDb gives a value).
+    Fills the id, air date and title only when empty, or when the title is
+    the placeholder "Episode N". Never touches watch status, personal rating
+    or files, and never removes an episode. Returns (created, updated).
+    """
+    local = {e.episode_number: e for e in season.episodes.all()}
+    seen, created, updated = set(), 0, 0
+    for row in fetched:
+        number = row["number"]
+        if number is None:
+            warnings.append(f"Skipped an episode without a number: {row['title']!r}")
+            continue
+        if number in seen:
+            warnings.append(f"Episode {number} is listed twice; the first one was used")
+            continue
+        seen.add(number)
+
+        episode = local.get(number)
+        if episode is None:
+            Episode.objects.create(
+                season=season, episode_number=number, imdb_id=row["id"] or "",
+                title=row["title"] or "", air_date=_air_date(row["release_date"]),
+                imdb_rating=row["rating"], imdb_votes=row["votes"])
+            created += 1
+            continue
+
+        changed = []
+        for name, value in (("imdb_rating", row["rating"]), ("imdb_votes", row["votes"])):
+            if value is not None and getattr(episode, name) != value:
+                setattr(episode, name, value)
+                changed.append(name)
+        if not episode.imdb_id and row["id"]:
+            episode.imdb_id = row["id"]
+            changed.append("imdb_id")
+        if episode.air_date is None and _air_date(row["release_date"]):
+            episode.air_date = _air_date(row["release_date"])
+            changed.append("air_date")
+        if row["title"] and _is_placeholder_title(episode.title) \
+                and episode.title != row["title"]:
+            episode.title = row["title"]
+            changed.append("title")
+        if changed:
+            episode.save(update_fields=changed + ["updated_at"])
+            updated += 1
+
+    missing = sorted(set(local) - seen)
+    if missing:
+        warnings.append(
+            "Not on IMDb, kept as they are: episode "
+            + ", ".join(str(n) for n in missing))
+    return created, updated
+
+
+def _fill_season_year(season):
+    """IMDb pages give no season year: use the earliest episode air date."""
+    if season.year:
+        return
+    first = season.episodes.exclude(air_date=None).order_by("air_date").first()
+    if first:
+        season.year = first.air_date.year
+        season.save(update_fields=["year", "updated_at"])
+
+
+def _air_date(text):
+    """IMDb gives YYYY, YYYY-MM or YYYY-MM-DD; only a full date fits a DateField."""
+    try:
+        return date.fromisoformat(text) if text else None
+    except ValueError:
+        return None
+
+
 class SeasonViewSet(viewsets.ModelViewSet):
     queryset = Season.objects.select_related("media_item").prefetch_related("episodes").all()
     serializer_class = SeasonSerializer
@@ -105,6 +199,49 @@ class SeasonViewSet(viewsets.ModelViewSet):
         item = instance.media_item
         super().perform_destroy(instance)
         recompute_series(item)
+
+    @action(detail=True, methods=["post"], url_path="fetch-episodes")
+    def fetch_episodes(self, request, pk=None):
+        """Load this season's episode list from IMDb (one request).
+
+        Episodes are matched by number: existing ones keep their watch status,
+        personal rating and files; new ones are added. See ``_merge_episodes``.
+        """
+        season = self.get_object()
+        item = season.media_item
+        if item.media_type != "series":
+            return _bad_request("Only series have seasons")
+        try:
+            fetched = adapter.scrape_season_episodes(item.imdb_id, season.season_number)
+        except adapter.ImdbScrapeError as exc:
+            return _imdb_error(exc)
+
+        warnings = list(fetched["warnings"])
+        with transaction.atomic():
+            created, updated = _merge_episodes(season, fetched["episodes"], warnings)
+            if fetched["episodes"]:
+                season.episodes_synced_at = timezone.now()
+                season.save(update_fields=["episodes_synced_at", "updated_at"])
+            else:
+                warnings.append(
+                    f"IMDb listed no episodes for season {season.season_number}; "
+                    "it is not marked as loaded")
+            _fill_season_year(season)
+            recompute_season(season)
+            # New episodes start unwatched: only derive the series status when
+            # something is watched, so a status set by hand is not reset.
+            recompute_series(item, derive_status=any(
+                s.watched_count for s in item.seasons.all()))
+
+        item.refresh_from_db()
+        season = Season.objects.prefetch_related("episodes").get(pk=season.pk)
+        return Response({
+            "season": SeasonSerializer(season).data,
+            "series": _series_summary(item),
+            "created": created,
+            "updated": updated,
+            "warnings": warnings,
+        })
 
 
 class EpisodeActionMixin:
@@ -168,7 +305,43 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         if p.get("year"):
             qs = qs.filter(year=int(p["year"]))
         ordering = p.get("ordering", "-created_at")
-        return qs.order_by(ordering)
+        # "id" as a tie-breaker keeps page boundaries stable when many rows
+        # share the same value (e.g. items created in one bulk import).
+        return qs.order_by(ordering, "id")
+
+    @action(detail=True, methods=["post"], url_path="refresh-seasons")
+    def refresh_seasons(self, request, pk=None):
+        """Add placeholder seasons IMDb lists but we lack (one request).
+
+        Never deletes or changes seasons. Updates ``episodes_total``.
+        """
+        item = self.get_object()
+        if item.media_type != "series":
+            return _bad_request("Only series have seasons")
+        try:
+            listing = adapter.scrape_season_list(item.imdb_id)
+        except adapter.ImdbScrapeError as exc:
+            return _imdb_error(exc)
+
+        created = []
+        with transaction.atomic():
+            for number in listing["season_numbers"]:
+                if not number.isdigit():  # IMDb also lists "unknown"
+                    continue
+                _, was_created = Season.objects.get_or_create(
+                    media_item=item, season_number=int(number),
+                    defaults={"title": f"Season {number}"})
+                if was_created:
+                    created.append(int(number))
+            if listing["episode_total"] is not None:
+                item.episodes_total = listing["episode_total"]
+                item.save(update_fields=["episodes_total", "updated_at"])
+        item = self.get_queryset().get(pk=item.pk)
+        return Response({
+            "created": created,
+            "series": self.get_serializer(item).data,
+            "warnings": listing["warnings"],
+        })
 
     @action(detail=False, methods=["post"], url_path="bulk-delete")
     def bulk_delete(self, request):
@@ -229,6 +402,8 @@ def episode_toggle(request, pk):
     from .models import Episode
 
     ep = Episode.objects.get(pk=pk)
+    if ep.episode_number == UNAIRED_EPISODE:
+        return _bad_request("Episode 0 is un-aired and cannot be marked watched")
     ep.watch_status = "watched" if ep.watch_status != "watched" else "unwatched"
     ep.save(update_fields=["watch_status", "updated_at"])
     recompute_season(ep.season)
@@ -286,8 +461,8 @@ def bulk_import(request):
                     created += 1
                 for gname in row.get("genres", []):
                     if gname.strip():
-                        genre, _ = Genre.objects.get_or_create(name=gname.strip(),
-                                                               defaults={"imdb_genre_id": f"in{abs(hash(gname)) % 10**7:07d}"})
+                        genre = (Genre.objects.filter(name__iexact=gname.strip()).first()
+                                 or Genre.objects.create(name=gname.strip(), imdb_genre_id=None))
                         item.genres.add(genre)
                 for tname in row.get("tags", []):
                     if tname.strip():
@@ -337,6 +512,22 @@ def scan(request):
     return Response({"path": path, "groups": groups, "stats": stats})
 
 
+def _imdb_error(exc):
+    """A scraper exception as {"error", "code"} with a matching HTTP status."""
+    if isinstance(exc, adapter.ImdbBlockedError):
+        code, http = "imdb_blocked", status.HTTP_503_SERVICE_UNAVAILABLE
+    elif isinstance(exc, adapter.ImdbNotFoundError):
+        code, http = "imdb_not_found", status.HTTP_404_NOT_FOUND
+    else:
+        code, http = "imdb_error", status.HTTP_502_BAD_GATEWAY
+    return Response({"error": str(exc), "code": code}, status=http)
+
+
+def _bad_request(message):
+    return Response({"error": message, "code": "bad_request"},
+                    status=status.HTTP_400_BAD_REQUEST)
+
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def imdb_search(request):
@@ -346,21 +537,59 @@ def imdb_search(request):
     Also supports ?imdb_id=tt####### to fetch full scraped details directly.
     """
     imdb_id = (request.query_params.get("imdb_id") or "").strip()
-    if imdb_id:
-        details = get_title_details(imdb_id)
-        if details is None:
-            return Response({"error": f"No IMDb data for {imdb_id}"},
-                            status=status.HTTP_404_NOT_FOUND)
-        return Response({"imdb_id": imdb_id, "details": details})
-
     q = (request.query_params.get("q") or "").strip()
-    if not q:
-        return Response({"error": "q or imdb_id is required"},
-                        status=status.HTTP_400_BAD_REQUEST)
+    if not imdb_id and not q:
+        return _bad_request("q or imdb_id is required")
     year = request.query_params.get("year")
-    media_type = request.query_params.get("type")
-    candidates = search_titles(q, int(year) if year else None, media_type)
+    if year and not year.isdecimal():
+        return _bad_request("year must be a number")
+    try:
+        if imdb_id:
+            details = get_title_details(imdb_id)
+            if details is None:
+                return Response(
+                    {"error": f"No IMDb data for {imdb_id}", "code": "imdb_not_found"},
+                    status=status.HTTP_404_NOT_FOUND)
+            return Response({"imdb_id": imdb_id, "details": details})
+        candidates = search_titles(
+            q, int(year) if year else None, request.query_params.get("type"))
+    except adapter.ImdbScrapeError as exc:
+        return _imdb_error(exc)
     return Response({"query": q, "candidates": candidates})
+
+
+@api_view(["GET", "PUT", "DELETE"])
+@permission_classes([IsAuthenticated])
+def imdb_credentials(request):
+    """The aws-waf-token and User-Agent used for scraping.
+
+    The token can be written and removed but is never sent back.
+    """
+    if request.method == "PUT":
+        values = {}
+        for key in ("aws_waf_token", "user_agent"):
+            value = request.data.get(key)
+            if value is None:
+                continue
+            if not isinstance(value, str) or len(value) > 8000 \
+                    or any(ch in value.strip() for ch in "\r\n"):
+                return _bad_request(f"{key} must be a single line of text")
+            values[key] = value
+        adapter.set_request_credentials(**values)
+    elif request.method == "DELETE":
+        adapter.clear_request_credentials()
+    return Response(adapter.credentials_status())
+
+
+@api_view(["POST"])
+@permission_classes([IsAuthenticated])
+def imdb_test(request):
+    """Read one title page to check that the credentials work."""
+    imdb_id = str(request.data.get("imdb_id") or "").strip()
+    try:
+        return Response(adapter.check_connection(*([imdb_id] if imdb_id else [])))
+    except adapter.ImdbScrapeError as exc:
+        return _imdb_error(exc)
 
 
 @api_view(["POST"])
@@ -402,15 +631,41 @@ def ingest(request):
 
     Body: {"selections": [{imdb_id, kind, title_guess, year,
                            files:[...] | seasons:[{season, episodes:[...]}]}]}
-    Scrapes/fetches IMDb metadata per selection and writes MediaItem, Genre,
-    Person, Credit, Season, Episode and MediaFile rows transactionally.
+    Scrapes IMDb metadata per selection and writes MediaItem, Genre, Tag,
+    Person, Credit, Season, Episode and MediaFile rows. Each selection succeeds
+    or fails on its own; see ``ingest_selections`` for the result fields.
     """
     selections = request.data.get("selections")
-    if not isinstance(selections, list) or not selections:
-        return Response({"error": "selections[] is required"},
-                        status=status.HTTP_400_BAD_REQUEST)
-    try:
-        results = ingest_selections(selections)
-    except Exception as exc:  # noqa: BLE001 - surface pipeline errors as 400
-        return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-    return Response({"results": results})
+    if not isinstance(selections, list) or not selections \
+            or not all(isinstance(s, dict) for s in selections):
+        return _bad_request("selections[] is required")
+    results = ingest_selections(selections)
+    return Response({"results": results,
+                     "blocked": any(r["blocked"] for r in results)})
+
+
+@api_view(["GET"])
+@permission_classes([IsAuthenticated])
+def snapshot(request):
+    """The whole archive in one response (no pagination).
+
+    Used by the frontend to keep an up-to-date offline copy. Every collection
+    uses the same serializers as the list endpoints, so the frontend mappers
+    work unchanged. ``generated_at`` and the per-row ``updated_at`` fields are
+    what a later sync feature will build on.
+    """
+    media = MediaItemViewSet.queryset.order_by("-created_at", "id")
+    genres = Genre.objects.select_related("parent_genre").order_by("id")
+    data = {
+        "schema_version": 1,
+        "generated_at": timezone.now().isoformat(),
+        "media": MediaItemSerializer(media, many=True).data,
+        "genres": GenreSerializer(genres, many=True).data,
+        "tags": TagSerializer(Tag.objects.order_by("id"), many=True).data,
+        "persons": PersonSerializer(Person.objects.order_by("id"), many=True).data,
+        "hard_drives": HardDriveSerializer(HardDrive.objects.order_by("id"), many=True).data,
+    }
+    data["counts"] = {
+        key: len(data[key]) for key in ("media", "genres", "tags", "persons", "hard_drives")
+    }
+    return Response(data)

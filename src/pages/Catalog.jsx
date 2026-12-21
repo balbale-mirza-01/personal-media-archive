@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { MediaCard } from "@/components/MediaCard";
 import { MediaFormModal } from "@/components/MediaFormModal";
 import { ImportDialog } from "@/components/ImportDialog";
@@ -55,6 +56,7 @@ function fromParams(sp) {
 
 export default function Catalog() {
   const { db } = useStore();
+  const { ro } = useReadOnly();
   const [searchParams] = useSearchParams();
   const [view, setView] = useState("grid");
   const [search, setSearch] = useState("");
@@ -171,6 +173,7 @@ export default function Catalog() {
           <button
             onClick={() => setEditing("new")}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-sm font-medium"
+            {...ro}
           >
             <Plus className="h-4 w-4" /> Add Media
           </button>
@@ -178,6 +181,7 @@ export default function Catalog() {
             onClick={() => setImportOpen(true)}
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:border-teal-400 transition-colors"
             title="Bulk import from Excel / CSV / clipboard"
+            {...ro}
           >
             <Upload className="h-4 w-4" /> Import
           </button>

@@ -9,6 +9,7 @@ verified matches. In non-interactive dry runs nothing is written to the DB.
 """
 from django.core.management.base import BaseCommand, CommandError
 
+from media.imdb.adapter import ImdbScrapeError
 from media.imdb_client import search_titles
 from media.ingest import ingest_selections
 from media.scanner import scan_directory
@@ -58,7 +59,11 @@ class Command(BaseCommand):
 
         selections = []
         for g in groups:
-            cands = search_titles(g["title_guess"], g.get("year"), g["kind"])
+            try:
+                cands = search_titles(g["title_guess"], g.get("year"), g["kind"])
+            except ImdbScrapeError as exc:
+                self.stderr.write(f"  ! {g['title_guess']}: {exc}")
+                continue
             exact = [c for c in cands
                      if c["title"].lower() == g["title_guess"].lower()
                      and (not g.get("year") or c.get("year") == g["year"])]
@@ -84,10 +89,14 @@ class Command(BaseCommand):
             return
 
         results = ingest_selections(selections)
-        created = sum(1 for r in results if r["item_created"])
-        enriched = len(results) - created
+        for r in results:
+            if r["status"] != "ok":
+                self.stderr.write(f"  ! {r['imdb_id']}: {r['error']}")
+        done = [r for r in results if r["status"] == "ok"]
+        created = sum(1 for r in done if r["item_created"])
+        enriched = len(done) - created
         files = sum(r["files_created"] for r in results)
         eps = sum(r["episodes_created"] for r in results)
         self.stdout.write(self.style.SUCCESS(
-            f"Ingested {len(results)} items ({created} new, {enriched} enriched), "
+            f"Ingested {len(done)} items ({created} new, {enriched} enriched), "
             f"{files} files, {eps} episodes."))

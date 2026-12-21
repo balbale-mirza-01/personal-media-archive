@@ -1,0 +1,139 @@
+{
+ "props": {
+  "pageProps": {
+   "aboveTheFoldData": {
+    "titleText": {
+     "text": "Sample Show &amp; Friends"
+    },
+    "originalTitleText": {
+     "text": "Sample Show"
+    },
+    "titleType": {
+     "id": "tvSeries"
+    },
+    "releaseYear": {
+     "year": 2011,
+     "endYear": 2019
+    },
+    "certificate": {
+     "rating": "TV-MA"
+    },
+    "ratingsSummary": {
+     "aggregateRating": 8.5,
+     "voteCount": 1000
+    },
+    "runtime": {
+     "seconds": 3420
+    },
+    "plot": {
+     "plotText": {
+      "plainText": "A made-up plot used only by the tests."
+     }
+    },
+    "primaryImage": {
+     "url": "https://example.com/poster.jpg"
+    },
+    "genres": {
+     "genres": [
+      {
+       "text": "Action"
+      },
+      {
+       "text": "Sci-Fi"
+      }
+     ]
+    },
+    "interests": {
+     "edges": [
+      {
+       "node": {
+        "id": "in0000001",
+        "primaryText": {
+         "text": "Action"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000162",
+        "primaryText": {
+         "text": "Sci-Fi"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000159",
+        "primaryText": {
+         "text": "Cyberpunk"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in9000001",
+        "primaryText": {
+         "text": "The Matrix"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "mainColumnData": {
+    "principalCreditsV2": [
+     {
+      "grouping": {
+       "text": "Creators"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0000001",
+         "nameText": {
+          "text": "Ada Example"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "cast": {
+     "edges": [
+      {
+       "node": {
+        "name": {
+         "id": "nm0000002",
+         "nameText": {
+          "text": "Bo Van Sample"
+         }
+        },
+        "characters": [
+         {
+          "name": "Hero"
+         }
+        ]
+       }
+      }
+     ]
+    },
+    "episodes": {
+     "seasons": [
+      {
+       "number": 1
+      },
+      {
+       "number": 2
+      },
+      {
+       "number": "unknown"
+      }
+     ],
+     "episodes": {
+      "total": 4
+     }
+    }
+   }
+  }
+ }
+}

@@ -4,8 +4,11 @@ Nested writes are supported for MediaItem (genres/tags/credits/files/seasons)
 so the frontend can save a full entity in one PUT, matching the shape it
 already uses in localStorage today.
 """
+import re
+
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from .models import (
     Credit,
@@ -37,6 +40,19 @@ class GenreSerializer(serializers.ModelSerializer):
         source="parent_genre", queryset=Genre.objects.all(),
         allow_null=True, required=False,
     )
+    imdb_genre_id = serializers.CharField(
+        required=False, allow_null=True, allow_blank=True, max_length=20,
+        validators=[UniqueValidator(
+            queryset=Genre.objects.all(),
+            message="Another genre already uses this IMDb id.")],
+    )
+
+    def validate_imdb_genre_id(self, value):
+        if not value:
+            return None
+        if not re.fullmatch(r"in\d{7,10}", value):
+            raise serializers.ValidationError("Use the form in0000001, or leave it empty.")
+        return value
 
     class Meta:
         model = Genre
@@ -115,8 +131,9 @@ class SeasonSerializer(serializers.ModelSerializer):
         fields = [
             "id", "season_number", "imdb_id", "title", "year", "overview",
             "poster_url", "avg_imdb_rating", "watched_count", "episode_count",
-            "episodes",
+            "episodes_synced_at", "episodes",
         ]
+        read_only_fields = ["episodes_synced_at"]
 
 
 class MediaFileSerializer(serializers.ModelSerializer):
@@ -167,13 +184,14 @@ class MediaItemSerializer(serializers.ModelSerializer):
             "year", "end_year", "mpa_rating", "runtime_minutes", "aspect_ratio",
             "languages", "countries", "synopsis", "poster_url",
             "genres", "genre_ids", "tags", "tag_ids", "credits",
-            "imdb_rating", "imdb_votes", "personal_rating",
+            "imdb_rating", "imdb_votes", "personal_rating", "episodes_total",
             "watch_status", "watchlist_context", "watchlist_added_at",
             "parents_guide", "parents_guide_notes", "parental_notes", "notes",
             "files", "seasons", "season_payloads",
             "file_payloads", "credit_payloads",
             "created_at", "updated_at",
         ]
+        read_only_fields = ["episodes_total"]
 
     def _apply_relations(self, instance):
         initial = self.initial_data or {}
@@ -270,35 +288,82 @@ class MediaItemSerializer(serializers.ModelSerializer):
         return ret
 
     def _sync_seasons(self, item, payloads):
-        """Replace season/episode tree from nested JSON payload."""
-        item.seasons.all().delete()
+        """Make the season/episode tree match the payload, row by row.
+
+        Rows are matched by season number and episode number and updated in
+        place, so ids and the files linked to episodes survive a save. Only
+        seasons and episodes missing from the payload are deleted. A field the
+        payload leaves out keeps its stored value.
+        """
+        from .selectors import recompute_season
+
+        season_fields = ("imdb_id", "title", "year", "overview", "poster_url")
+        episode_fields = (
+            "imdb_id", "title", "air_date", "runtime_minutes", "overview",
+            "still_url", "imdb_rating", "imdb_votes", "personal_rating",
+            "watch_status",
+        )
+        text_fields = {"imdb_id", "title", "overview", "poster_url", "still_url"}
+        valid_status = {value for value, _ in Episode.WATCH_STATUS_CHOICES}
+
+        def values(data, names):
+            found = {}
+            for name in names:
+                if name not in data:
+                    continue
+                value = data[name]
+                if name in text_fields:
+                    value = value or ""
+                if name == "air_date" and value == "":
+                    value = None
+                if name == "watch_status" and value not in valid_status:
+                    continue
+                found[name] = value
+            return found
+
+        def number(value, default):
+            try:
+                return int(value if value is not None else default)
+            except (TypeError, ValueError):
+                return None
+
+        existing = {s.season_number: s for s in item.seasons.all()}
+        kept = set()
         for sdata in payloads:
-            season = Season.objects.create(
-                media_item=item,
-                season_number=sdata.get("season_number", 1),
-                imdb_id=sdata.get("imdb_id", ""),
-                title=sdata.get("title", ""),
-                year=sdata.get("year"),
-                overview=sdata.get("overview", ""),
-                poster_url=sdata.get("poster_url", ""),
-            )
-            for edata in sdata.get("episodes", []):
-                Episode.objects.create(
-                    season=season,
-                    episode_number=edata.get("episode_number", 0),
-                    imdb_id=edata.get("imdb_id", ""),
-                    title=edata.get("title", ""),
-                    air_date=edata.get("air_date"),
-                    runtime_minutes=edata.get("runtime_minutes"),
-                    overview=edata.get("overview", ""),
-                    still_url=edata.get("still_url", ""),
-                    imdb_rating=edata.get("imdb_rating"),
-                    imdb_votes=edata.get("imdb_votes"),
-                    personal_rating=edata.get("personal_rating"),
-                    watch_status=edata.get("watch_status", "unwatched"),
-                )
-            from .selectors import recompute_season
+            season_number = number(sdata.get("season_number"), 1)
+            if season_number is None:
+                continue
+            kept.add(season_number)
+            fields = values(sdata, season_fields)
+            season = existing.get(season_number)
+            if season is None:
+                season = Season.objects.create(
+                    media_item=item, season_number=season_number, **fields)
+                existing[season_number] = season
+            elif fields:
+                for name, value in fields.items():
+                    setattr(season, name, value)
+                season.save()
+
+            old = {e.episode_number: e for e in season.episodes.all()}
+            seen = set()
+            for edata in sdata.get("episodes") or []:
+                episode_number = number(edata.get("episode_number"), 0)
+                if episode_number is None:
+                    continue
+                seen.add(episode_number)
+                fields = values(edata, episode_fields)
+                episode = old.get(episode_number)
+                if episode is None:
+                    old[episode_number] = Episode.objects.create(
+                        season=season, episode_number=episode_number, **fields)
+                elif fields:
+                    for name, value in fields.items():
+                        setattr(episode, name, value)
+                    episode.save()
+            season.episodes.exclude(episode_number__in=seen).delete()
             recompute_season(season)
+        item.seasons.exclude(season_number__in=kept).delete()
 
     def create(self, validated_data):
         validated_data.setdefault("watchlist_added_at", None)
@@ -307,9 +372,15 @@ class MediaItemSerializer(serializers.ModelSerializer):
         return instance
 
     def update(self, instance, validated_data):
-        if "watchlist_context" in validated_data and \
-                validated_data["watchlist_context"] not in ("none", "", None) and \
-                instance.watchlist_context != validated_data["watchlist_context"]:
+        context = validated_data.get("watchlist_context")
+        if context == "none":
+            validated_data["watchlist_added_at"] = None
+        elif (
+            context
+            and context != instance.watchlist_context
+            and not validated_data.get("watchlist_added_at")
+        ):
+            # Keep a date picked by the user; otherwise it was added now.
             validated_data["watchlist_added_at"] = timezone.now()
         instance = super().update(instance, validated_data)
         self._apply_relations(instance)

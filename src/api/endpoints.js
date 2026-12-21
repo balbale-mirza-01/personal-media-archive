@@ -1,7 +1,7 @@
 // REST endpoint wrappers for the Django/DRF backend (Phase 7).
 // All functions return API-shaped JSON; field mapping happens in mappers.js.
 
-import { api, unwrapList, getToken, setToken } from "./client";
+import { api, unwrapList, listAll, getToken, setToken } from "./client";
 
 export { getToken, setToken };
 
@@ -21,8 +21,7 @@ const qs = (params) => {
 };
 
 export const mediaApi = {
-  list: async (params) =>
-    unwrapList(await api.get(`/media-items/${qs(params)}`)),
+  list: (params) => listAll("/media-items/", params),
   get: (id) => api.get(`/media-items/${id}/`),
   create: (payload) => api.post("/media-items/", payload),
   update: (id, payload) => api.put(`/media-items/${id}/`, payload),
@@ -41,21 +40,21 @@ export const mediaApi = {
 };
 
 export const genreApi = {
-  list: async () => unwrapList(await api.get("/genres/")),
+  list: () => listAll("/genres/"),
   create: (p) => api.post("/genres/", p),
   update: (id, p) => api.patch(`/genres/${id}/`, p),
   remove: (id) => api.del(`/genres/${id}/`),
 };
 
 export const tagApi = {
-  list: async () => unwrapList(await api.get("/tags/")),
+  list: () => listAll("/tags/"),
   create: (p) => api.post("/tags/", p),
   update: (id, p) => api.patch(`/tags/${id}/`, p),
   remove: (id) => api.del(`/tags/${id}/`),
 };
 
 export const personApi = {
-  list: async () => unwrapList(await api.get("/persons/")),
+  list: () => listAll("/persons/"),
   get: (id) => api.get(`/persons/${id}/`),
   create: (p) => api.post("/persons/", p),
   update: (id, p) => api.patch(`/persons/${id}/`, p),
@@ -65,7 +64,7 @@ export const personApi = {
 };
 
 export const driveApi = {
-  list: async () => unwrapList(await api.get("/hard-drives/")),
+  list: () => listAll("/hard-drives/"),
   create: (p) => api.post("/hard-drives/", p),
   update: (id, p) => api.patch(`/hard-drives/${id}/`, p),
   remove: (id) => api.del(`/hard-drives/${id}/`),
@@ -74,6 +73,11 @@ export const driveApi = {
 export const episodeApi = {
   toggle: (id, status) =>
     api.post(`/episodes/${id}/toggle/`, status ? { watch_status: status } : {}),
+};
+
+// ---------- Snapshot: the whole archive in one call (offline copy) ----------
+export const snapshotApi = {
+  get: () => api.get("/snapshot/"),
 };
 
 // ---------- Bulk import / scan / IMDb / ingest (Phases 5-6 endpoints) ----------
@@ -95,4 +99,20 @@ export const scanApi = {
   bulkMatch: (lines, delay_ms = 300) =>
     api.post("/bulk-match/", { lines, delay_ms }),
   ingest: (selections) => api.post("/ingest/", { selections }),
+};
+
+// ---------- IMDb connection (aws-waf-token + User-Agent) ----------
+// The token can be saved and removed but the backend never returns it.
+export const imdbApi = {
+  getCredentials: () => api.get("/imdb/credentials/"),
+  setCredentials: (payload) => api.put("/imdb/credentials/", payload),
+  clearCredentials: () => api.del("/imdb/credentials/"),
+  test: (imdb_id) => api.post("/imdb/test/", imdb_id ? { imdb_id } : {}),
+};
+
+// ---------- Series: seasons and episodes on demand ----------
+export const seriesApi = {
+  refreshSeasons: (mediaId) =>
+    api.post(`/media-items/${mediaId}/refresh-seasons/`),
+  fetchSeason: (seasonId) => api.post(`/seasons/${seasonId}/fetch-episodes/`),
 };

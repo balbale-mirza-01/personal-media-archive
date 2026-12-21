@@ -1,0 +1,50 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      }
+     ],
+     "episodes": {
+      "items": [
+       {
+        "id": "tt10000011",
+        "season": "1",
+        "episode": "1",
+        "titleText": "Part 1",
+        "releaseDate": {
+         "year": 2011,
+         "month": 4,
+         "day": 17
+        },
+        "aggregateRating": 9.1,
+        "voteCount": 50
+       },
+       {
+        "id": "tt10000012",
+        "season": "1",
+        "episode": "2",
+        "titleText": "Part 2",
+        "releaseDate": {
+         "year": 2011,
+         "month": 4,
+         "day": 17
+        },
+        "aggregateRating": 9.1,
+        "voteCount": 50
+       }
+      ],
+      "total": 2,
+      "hasNextPage": false
+     }
+    }
+   }
+  }
+ }
+}

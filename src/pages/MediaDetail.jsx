@@ -23,7 +23,8 @@ import {
 } from "lucide-react";
 import { MediaFormModal } from "@/components/MediaFormModal";
 import { useStore } from "@/lib/StoreContext";
-import { SeriesTree } from "@/components/SeriesTree";
+import { useReadOnly } from "@/lib/useReadOnly";
+import { SeriesSection } from "@/components/SeriesSection";
 import { WatchlistAddButton } from "@/components/WatchlistAddButton";
 import {
   QualityBadge,
@@ -61,6 +62,7 @@ export default function MediaDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { db, updateMedia, deleteMedia } = useStore();
+  const { readOnly, ro } = useReadOnly();
   const [tab, setTab] = useState("Overview");
   const [editing, setEditing] = useState(false);
   const media = db.media.find((m) => m.id === id);
@@ -106,12 +108,14 @@ export default function MediaDetail() {
           <button
             onClick={() => setEditing(true)}
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-teal-500 transition-colors"
+            {...ro}
           >
             <Pencil className="h-4 w-4" /> Edit
           </button>
           <button
             onClick={handleDelete}
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-rose-500 transition-colors"
+            {...ro}
           >
             <Trash2 className="h-4 w-4" /> Delete
           </button>
@@ -214,7 +218,7 @@ export default function MediaDetail() {
               </p>
               <Stars
                 value={media.personal_rating}
-                interactive
+                interactive={!readOnly}
                 size={18}
                 onChange={(v) =>
                   updateMedia(media.id, { personal_rating: Math.round(v) })
@@ -302,7 +306,7 @@ function OverviewTab({ media, db }) {
             </p>
           </div>
         )}
-        {media.type === "series" && <SeriesTree media={media} />}
+        {media.type === "series" && <SeriesSection media={media} />}
       </div>
       <div className="space-y-4">
         <div className="rounded-xl border border-border bg-card p-5">
@@ -368,10 +372,11 @@ function OverviewTab({ media, db }) {
 }
 
 function ParentsGuideTab({ media, updateMedia }) {
-  const [notes, setNotes] = useState(media.personal_parental_notes || "");
+  const { readOnly, ro } = useReadOnly();
+  const [notes, setNotes] = useState(media.parental_notes || "");
   const [saved, setSaved] = useState(false);
   const save = () => {
-    updateMedia(media.id, { personal_parental_notes: notes });
+    updateMedia(media.id, { parental_notes: notes });
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   };
@@ -423,6 +428,7 @@ function ParentsGuideTab({ media, updateMedia }) {
                   onClick={() =>
                     updateMedia(media.id, { watchlist_context: c.value })
                   }
+                  {...ro}
                   className={cn(
                     "flex flex-col items-center gap-2 rounded-lg border p-3 text-center transition-all",
                     active
@@ -462,12 +468,14 @@ function ParentsGuideTab({ media, updateMedia }) {
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={5}
+            readOnly={readOnly}
             placeholder="Add your own guidance for when to watch this…"
             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
           />
           <button
             onClick={save}
             className="mt-3 inline-flex items-center gap-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 text-sm font-medium"
+            {...ro}
           >
             <Save className="h-4 w-4" /> {saved ? "Saved!" : "Save Notes"}
           </button>
@@ -486,6 +494,7 @@ function ParentsGuideTab({ media, updateMedia }) {
                     ? "bg-teal-600 border-teal-600 text-white"
                     : "border-border text-slate-600 dark:text-slate-300 hover:border-teal-400",
                 )}
+                {...ro}
               >
                 {s[0].toUpperCase() + s.slice(1)}
               </button>

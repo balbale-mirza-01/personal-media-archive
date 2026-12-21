@@ -1,0 +1,213 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      },
+      {
+       "value": "3"
+      },
+      {
+       "value": "4"
+      },
+      {
+       "value": "5"
+      },
+      {
+       "value": "6"
+      },
+      {
+       "value": "7"
+      },
+      {
+       "value": "8"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "2",
+        "episode": "1",
+        "id": "tt1971833",
+        "titleText": "The North Remembers",
+        "releaseDate": {
+         "month": 4,
+         "day": 1,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 52014
+       },
+       {
+        "season": "2",
+        "episode": "2",
+        "id": "tt2069318",
+        "titleText": "The Night Lands",
+        "releaseDate": {
+         "month": 4,
+         "day": 8,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.3,
+        "voteCount": 49486
+       },
+       {
+        "season": "2",
+        "episode": "3",
+        "id": "tt2070135",
+        "titleText": "What Is Dead May Never Die",
+        "releaseDate": {
+         "month": 4,
+         "day": 15,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 48882
+       },
+       {
+        "season": "2",
+        "episode": "4",
+        "id": "tt2069319",
+        "titleText": "Garden of Bones",
+        "releaseDate": {
+         "month": 4,
+         "day": 22,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 47815
+       },
+       {
+        "season": "2",
+        "episode": "5",
+        "id": "tt2074658",
+        "titleText": "The Ghost of Harrenhal",
+        "releaseDate": {
+         "month": 4,
+         "day": 29,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 47994
+       },
+       {
+        "season": "2",
+        "episode": "6",
+        "id": "tt2085238",
+        "titleText": "The Old Gods and the New",
+        "releaseDate": {
+         "month": 5,
+         "day": 6,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.9,
+        "voteCount": 49947
+       },
+       {
+        "season": "2",
+        "episode": "7",
+        "id": "tt2085239",
+        "titleText": "A Man Without Honor",
+        "releaseDate": {
+         "month": 5,
+         "day": 13,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.8,
+        "voteCount": 48374
+       },
+       {
+        "season": "2",
+        "episode": "8",
+        "id": "tt2085240",
+        "titleText": "The Prince of Winterfell",
+        "releaseDate": {
+         "month": 5,
+         "day": 20,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 47576
+       },
+       {
+        "season": "2",
+        "episode": "9",
+        "id": "tt2084342",
+        "titleText": "Blackwater",
+        "releaseDate": {
+         "month": 5,
+         "day": 27,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.7,
+        "voteCount": 89696
+       },
+       {
+        "season": "2",
+        "episode": "10",
+        "id": "tt2112510",
+        "titleText": "Valar Morghulis",
+        "releaseDate": {
+         "month": 6,
+         "day": 3,
+         "year": 2012,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.3,
+        "voteCount": 58411
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        },
+        {
+         "number": 2
+        },
+        {
+         "number": 3
+        },
+        {
+         "number": 4
+        },
+        {
+         "number": 5
+        },
+        {
+         "number": 6
+        },
+        {
+         "number": 7
+        },
+        {
+         "number": 8
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

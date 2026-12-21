@@ -14,6 +14,7 @@ const PARENT_CATEGORIES = [
 ];
 const STATUSES = ["watched", "unwatched", "watching", "missing"];
 const CONTEXTS = [
+  { v: "", l: "None" },
   { v: "alone", l: "Alone" },
   { v: "with_wife", l: "With Wife" },
   { v: "family_with_kids", l: "Family with Kids" },
@@ -410,7 +411,7 @@ export function MediaFormModal({ media, onClose }) {
             </div>
             <Field label="Watchlist Context">
               <select
-                value={form.watchlist_context}
+                value={form.watchlist_context || ""}
                 onChange={(e) => set("watchlist_context", e.target.value)}
                 className="input"
               >

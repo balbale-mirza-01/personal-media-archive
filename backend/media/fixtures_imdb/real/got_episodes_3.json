@@ -1,0 +1,213 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      },
+      {
+       "value": "3"
+      },
+      {
+       "value": "4"
+      },
+      {
+       "value": "5"
+      },
+      {
+       "value": "6"
+      },
+      {
+       "value": "7"
+      },
+      {
+       "value": "8"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "3",
+        "episode": "1",
+        "id": "tt2178782",
+        "titleText": "Valar Dohaeris",
+        "releaseDate": {
+         "month": 3,
+         "day": 31,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 49864
+       },
+       {
+        "season": "3",
+        "episode": "2",
+        "id": "tt2178772",
+        "titleText": "Dark Wings, Dark Words",
+        "releaseDate": {
+         "month": 4,
+         "day": 7,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.4,
+        "voteCount": 46679
+       },
+       {
+        "season": "3",
+        "episode": "3",
+        "id": "tt2178802",
+        "titleText": "Walk of Punishment",
+        "releaseDate": {
+         "month": 4,
+         "day": 14,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.7,
+        "voteCount": 47259
+       },
+       {
+        "season": "3",
+        "episode": "4",
+        "id": "tt2178798",
+        "titleText": "And Now His Watch Is Ended",
+        "releaseDate": {
+         "month": 4,
+         "day": 21,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.5,
+        "voteCount": 65102
+       },
+       {
+        "season": "3",
+        "episode": "5",
+        "id": "tt2178788",
+        "titleText": "Kissed by Fire",
+        "releaseDate": {
+         "month": 4,
+         "day": 28,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.9,
+        "voteCount": 49603
+       },
+       {
+        "season": "3",
+        "episode": "6",
+        "id": "tt2178812",
+        "titleText": "The Climb",
+        "releaseDate": {
+         "month": 5,
+         "day": 5,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.7,
+        "voteCount": 48060
+       },
+       {
+        "season": "3",
+        "episode": "7",
+        "id": "tt2178814",
+        "titleText": "The Bear and the Maiden Fair",
+        "releaseDate": {
+         "month": 5,
+         "day": 12,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 46564
+       },
+       {
+        "season": "3",
+        "episode": "8",
+        "id": "tt2178806",
+        "titleText": "Second Sons",
+        "releaseDate": {
+         "month": 5,
+         "day": 19,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.9,
+        "voteCount": 47910
+       },
+       {
+        "season": "3",
+        "episode": "9",
+        "id": "tt2178784",
+        "titleText": "The Rains of Castamere",
+        "releaseDate": {
+         "month": 6,
+         "day": 2,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.9,
+        "voteCount": 190220
+       },
+       {
+        "season": "3",
+        "episode": "10",
+        "id": "tt2178796",
+        "titleText": "Mhysa",
+        "releaseDate": {
+         "month": 6,
+         "day": 9,
+         "year": 2013,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.1,
+        "voteCount": 54479
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        },
+        {
+         "number": 2
+        },
+        {
+         "number": 3
+        },
+        {
+         "number": 4
+        },
+        {
+         "number": 5
+        },
+        {
+         "number": 6
+        },
+        {
+         "number": 7
+        },
+        {
+         "number": 8
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

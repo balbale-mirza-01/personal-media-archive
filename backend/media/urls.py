@@ -14,10 +14,13 @@ router.register("seasons", views.SeasonViewSet, basename="season")
 urlpatterns = [
     path("", include(router.urls)),
     path("health/", views.health, name="health"),
+    path("snapshot/", views.snapshot, name="snapshot"),
     path("auth/token/", views.obtain_token, name="obtain-token"),
     path("bulk-import/", views.bulk_import, name="bulk-import"),
     path("scan/", views.scan, name="scan"),
     path("imdb/search/", views.imdb_search, name="imdb-search"),
+    path("imdb/credentials/", views.imdb_credentials, name="imdb-credentials"),
+    path("imdb/test/", views.imdb_test, name="imdb-test"),
     path("bulk-match/", views.bulk_match, name="bulk-match"),
     path("ingest/", views.ingest, name="ingest"),
     path("episodes/<int:pk>/toggle/", views.episode_toggle, name="episode-toggle"),

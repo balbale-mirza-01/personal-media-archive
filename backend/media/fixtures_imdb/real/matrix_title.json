@@ -1,0 +1,818 @@
+{
+ "props": {
+  "pageProps": {
+   "aboveTheFoldData": {
+    "titleText": {
+     "text": "The Matrix"
+    },
+    "originalTitleText": {
+     "text": "The Matrix"
+    },
+    "titleType": {
+     "id": "movie"
+    },
+    "releaseYear": {
+     "year": 1999,
+     "endYear": null
+    },
+    "certificate": {
+     "rating": "R"
+    },
+    "ratingsSummary": {
+     "aggregateRating": 8.7,
+     "voteCount": 2299949
+    },
+    "runtime": {
+     "seconds": 8160
+    },
+    "plot": {
+     "plotText": {
+      "plainText": "A computer hacker discovers that his life is nothing more than an elaborate simulation run by an evil AI."
+     }
+    },
+    "primaryImage": {
+     "url": "https://m.media-amazon.com/images/M/MV5BN2NmN2VhMTQtMDNiOS00NDlhLTliMjgtODE2ZTY0ODQyNDRhXkEyXkFqcGc@._V1_.jpg"
+    },
+    "genres": {
+     "genres": [
+      {
+       "text": "Action"
+      },
+      {
+       "text": "Sci-Fi"
+      }
+     ]
+    },
+    "interests": {
+     "edges": [
+      {
+       "node": {
+        "id": "in0000304",
+        "primaryText": {
+         "text": "The Matrix"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000002",
+        "primaryText": {
+         "text": "Action Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000158",
+        "primaryText": {
+         "text": "Artificial Intelligence"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000159",
+        "primaryText": {
+         "text": "Cyberpunk"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000160",
+        "primaryText": {
+         "text": "Dystopian Sci-Fi"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000197",
+        "primaryText": {
+         "text": "Gun Fu"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000006",
+        "primaryText": {
+         "text": "Martial Arts"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000163",
+        "primaryText": {
+         "text": "Sci-Fi Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000001",
+        "primaryText": {
+         "text": "Action"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000162",
+        "primaryText": {
+         "text": "Sci-Fi"
+        }
+       }
+      }
+     ]
+    },
+    "principalCreditsV2": [
+     {
+      "grouping": {
+       "text": "Directors"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0905154",
+         "nameText": {
+          "text": "Lana Wachowski"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0905152",
+         "nameText": {
+          "text": "Lilly Wachowski"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "grouping": {
+       "text": "Writers"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0905152",
+         "nameText": {
+          "text": "Lilly Wachowski"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0905154",
+         "nameText": {
+          "text": "Lana Wachowski"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "grouping": {
+       "text": "Stars"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0000206",
+         "nameText": {
+          "text": "Keanu Reeves"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0000401",
+         "nameText": {
+          "text": "Laurence Fishburne"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0005251",
+         "nameText": {
+          "text": "Carrie-Anne Moss"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "mainColumnData": {
+    "spokenLanguages": {
+     "spokenLanguages": [
+      {
+       "text": "English"
+      }
+     ]
+    },
+    "countriesDetails": {
+     "countries": [
+      {
+       "text": "United States"
+      }
+     ]
+    },
+    "technicalSpecifications": {
+     "aspectRatios": {
+      "items": [
+       {
+        "aspectRatio": "2.39 : 1"
+       }
+      ]
+     }
+    },
+    "relatedInterests": {
+     "edges": [
+      {
+       "node": {
+        "id": "in0000304",
+        "primaryText": {
+         "text": "The Matrix"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000002",
+        "primaryText": {
+         "text": "Action Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000158",
+        "primaryText": {
+         "text": "Artificial Intelligence"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000159",
+        "primaryText": {
+         "text": "Cyberpunk"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000160",
+        "primaryText": {
+         "text": "Dystopian Sci-Fi"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000197",
+        "primaryText": {
+         "text": "Gun Fu"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000006",
+        "primaryText": {
+         "text": "Martial Arts"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000163",
+        "primaryText": {
+         "text": "Sci-Fi Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000001",
+        "primaryText": {
+         "text": "Action"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000162",
+        "primaryText": {
+         "text": "Sci-Fi"
+        }
+       }
+      }
+     ]
+    },
+    "principalCredits": [
+     {
+      "category": {
+       "text": "Stars"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0000206",
+         "nameText": {
+          "text": "Keanu Reeves"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0000401",
+         "nameText": {
+          "text": "Laurence Fishburne"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0005251",
+         "nameText": {
+          "text": "Carrie-Anne Moss"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0915989",
+         "nameText": {
+          "text": "Hugo Weaving"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "castV2": [
+     {
+      "credits": [
+       {
+        "name": {
+         "id": "nm0000206",
+         "nameText": {
+          "text": "Keanu Reeves"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Neo"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0000401",
+         "nameText": {
+          "text": "Laurence Fishburne"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Morpheus"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0005251",
+         "nameText": {
+          "text": "Carrie-Anne Moss"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Trinity"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0915989",
+         "nameText": {
+          "text": "Hugo Weaving"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Agent Smith"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0287825",
+         "nameText": {
+          "text": "Gloria Foster"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Oracle"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0001592",
+         "nameText": {
+          "text": "Joe Pantoliano"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Cypher"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0159059",
+         "nameText": {
+          "text": "Marcus Chong"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Tank"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0032810",
+         "nameText": {
+          "text": "Julian Arahanga"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Apoc"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0233391",
+         "nameText": {
+          "text": "Matt Doran"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Mouse"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0565883",
+         "nameText": {
+          "text": "Belinda McClory"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Switch"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0662562",
+         "nameText": {
+          "text": "Anthony Ray Parker"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Dozer"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0323822",
+         "nameText": {
+          "text": "Paul Goddard"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Agent Brown"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0853079",
+         "nameText": {
+          "text": "Robert Taylor"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Agent Jones"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0040058",
+         "nameText": {
+          "text": "David Aston"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Rhineheart"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0336802",
+         "nameText": {
+          "text": "Marc Aden Gray"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Choi"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0630124",
+         "nameText": {
+          "text": "Ada Nicodemou"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Dujour"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0330139",
+         "nameText": {
+          "text": "Deni Gordon"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Priestess"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0936894",
+         "nameText": {
+          "text": "Rowan Witt"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Spoon Boy"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

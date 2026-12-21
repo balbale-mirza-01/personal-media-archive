@@ -1,0 +1,213 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      },
+      {
+       "value": "3"
+      },
+      {
+       "value": "4"
+      },
+      {
+       "value": "5"
+      },
+      {
+       "value": "6"
+      },
+      {
+       "value": "7"
+      },
+      {
+       "value": "8"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "5",
+        "episode": "1",
+        "id": "tt3658012",
+        "titleText": "The Wars to Come",
+        "releaseDate": {
+         "month": 4,
+         "day": 12,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.3,
+        "voteCount": 49060
+       },
+       {
+        "season": "5",
+        "episode": "2",
+        "id": "tt3846626",
+        "titleText": "The House of Black and White",
+        "releaseDate": {
+         "month": 4,
+         "day": 19,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.3,
+        "voteCount": 45650
+       },
+       {
+        "season": "5",
+        "episode": "3",
+        "id": "tt3866836",
+        "titleText": "High Sparrow",
+        "releaseDate": {
+         "month": 4,
+         "day": 26,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.3,
+        "voteCount": 44554
+       },
+       {
+        "season": "5",
+        "episode": "4",
+        "id": "tt3866838",
+        "titleText": "Sons of the Harpy",
+        "releaseDate": {
+         "month": 5,
+         "day": 3,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.5,
+        "voteCount": 45514
+       },
+       {
+        "season": "5",
+        "episode": "5",
+        "id": "tt3866840",
+        "titleText": "Kill the Boy",
+        "releaseDate": {
+         "month": 5,
+         "day": 10,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.5,
+        "voteCount": 45688
+       },
+       {
+        "season": "5",
+        "episode": "6",
+        "id": "tt3866842",
+        "titleText": "Unbowed, Unbent, Unbroken",
+        "releaseDate": {
+         "month": 5,
+         "day": 17,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 7.9,
+        "voteCount": 53194
+       },
+       {
+        "season": "5",
+        "episode": "7",
+        "id": "tt3866846",
+        "titleText": "The Gift",
+        "releaseDate": {
+         "month": 5,
+         "day": 24,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.8,
+        "voteCount": 48188
+       },
+       {
+        "season": "5",
+        "episode": "8",
+        "id": "tt3866850",
+        "titleText": "Hardhome",
+        "releaseDate": {
+         "month": 5,
+         "day": 31,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.8,
+        "voteCount": 147710
+       },
+       {
+        "season": "5",
+        "episode": "9",
+        "id": "tt3866826",
+        "titleText": "The Dance of Dragons",
+        "releaseDate": {
+         "month": 6,
+         "day": 7,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.4,
+        "voteCount": 68980
+       },
+       {
+        "season": "5",
+        "episode": "10",
+        "id": "tt3866862",
+        "titleText": "Mother's Mercy",
+        "releaseDate": {
+         "month": 6,
+         "day": 14,
+         "year": 2015,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.2,
+        "voteCount": 67855
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        },
+        {
+         "number": 2
+        },
+        {
+         "number": 3
+        },
+        {
+         "number": 4
+        },
+        {
+         "number": 5
+        },
+        {
+         "number": 6
+        },
+        {
+         "number": 7
+        },
+        {
+         "number": 8
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,203 @@
+{
+  "franchise_interests": [
+    "The Addams Family",
+    "Alien",
+    "Avatar: The Last Airbender",
+    "Battlestar Galactica",
+    "Big Brother",
+    "Blade Runner",
+    "Breaking Bad",
+    "Buffyverse",
+    "The Chronicles of Narnia",
+    "The Conjuring Universe",
+    "DC",
+    "Degrassi",
+    "Despicable Me",
+    "Doctor Who",
+    "Dragon Ball",
+    "Dune",
+    "Evangelion",
+    "Evil Dead",
+    "Fast & Furious",
+    "Frozen",
+    "Godzilla",
+    "Golmaal",
+    "Gundam",
+    "Harry Potter",
+    "Housefull",
+    "The Hunger Games",
+    "Indiana Jones",
+    "James Bond",
+    "John Wick",
+    "Jurassic Park",
+    "Kamen Rider",
+    "Kung Fu Panda",
+    "Lego",
+    "Lord of the Rings",
+    "Love Is Blind",
+    "Love Island",
+    "Maddock Horror Comedy Universe",
+    "Marvel",
+    "Masters of the Universe",
+    "The Matrix",
+    "Mission: Impossible",
+    "Naruto",
+    "One Piece",
+    "Pitch Perfect",
+    "Planet of the Apes",
+    "Pokémon",
+    "Power Rangers",
+    "Predator",
+    "The Real Housewives",
+    "Resident Evil",
+    "Rohit Shetty Cop Universe",
+    "RuPaul's Drag Race",
+    "Saw",
+    "Scooby-Doo",
+    "Scream",
+    "Shrek",
+    "SpongeBob SquarePants",
+    "Star Trek",
+    "Star Wars",
+    "Stargate",
+    "Super Mario Bros",
+    "Teenage Mutant Ninja Turtles",
+    "Terminator",
+    "Toy Story",
+    "Transformers",
+    "The Walking Dead",
+    "The Witcher",
+    "Yash Raj Films Spy Universe",
+    "Yu-Gi-Oh!",
+    "90 Day Fiancé"
+  ],
+
+  "title": {
+    "url": "https://www.imdb.com/title/{imdb_id}/",
+    "fields": {
+      "title": ["props.pageProps.aboveTheFoldData.titleText.text"],
+      "original_title": ["props.pageProps.aboveTheFoldData.originalTitleText.text"],
+      "type": ["props.pageProps.aboveTheFoldData.titleType.id"],
+      "release_year": ["props.pageProps.aboveTheFoldData.releaseYear.year"],
+      "end_year": {"optional": true, "paths": ["props.pageProps.aboveTheFoldData.releaseYear.endYear"]},
+      "certificate": ["props.pageProps.aboveTheFoldData.certificate.rating"],
+      "user_rating": ["props.pageProps.aboveTheFoldData.ratingsSummary.aggregateRating"],
+      "vote_count": ["props.pageProps.aboveTheFoldData.ratingsSummary.voteCount"],
+      "runtime_seconds": {"optional": true, "paths": ["props.pageProps.aboveTheFoldData.runtime.seconds"]},
+      "plot": ["props.pageProps.aboveTheFoldData.plot.plotText.plainText"],
+      "poster_url": ["props.pageProps.aboveTheFoldData.primaryImage.url"],
+      "genres": ["props.pageProps.aboveTheFoldData.genres.genres[].text"],
+      "languages": {"optional": true, "paths": ["props.pageProps.mainColumnData.spokenLanguages.spokenLanguages[].text"]},
+      "countries": {"optional": true, "paths": ["props.pageProps.mainColumnData.countriesDetails.countries[].text"]},
+      "aspect_ratio": {"optional": true, "paths": ["props.pageProps.mainColumnData.technicalSpecifications.aspectRatios.items[].aspectRatio"]},
+      "interests": {
+        "optional": true,
+        "paths": [
+          "props.pageProps.aboveTheFoldData.interests.edges[].node",
+          "props.pageProps.mainColumnData.interests.edges[].node",
+          "props.pageProps.mainColumnData.relatedInterests.edges[].node"
+        ],
+        "fields": {"id": ["id"], "name": ["primaryText.text"]}
+      },
+      "principal_credits": {
+        "paths": [
+          "props.pageProps.mainColumnData.principalCreditsV2[]",
+          "props.pageProps.aboveTheFoldData.principalCreditsV2[]",
+          "props.pageProps.aboveTheFoldData.principalCredits[]",
+          "props.pageProps.mainColumnData.principalCredits[]"
+        ],
+        "fields": {
+          "role": ["grouping.text", "category.text"],
+          "people": {
+            "paths": ["credits[]"],
+            "fields": {"id": ["name.id"], "name": ["name.nameText.text"]}
+          }
+        }
+      },
+      "top_cast": {
+        "limit": 15,
+        "paths": [
+          "props.pageProps.mainColumnData.cast.edges[].node",
+          "props.pageProps.mainColumnData.castV2[].credits[]",
+          "props.pageProps.aboveTheFoldData.castPageTitle.edges[].node"
+        ],
+        "fields": {
+          "id": ["name.id"],
+          "name": ["name.nameText.text"],
+          "characters": {
+            "optional": true,
+            "paths": ["characters[].name", "creditedRoles.edges[].node.characters.edges[].node.name"]
+          }
+        }
+      },
+      "season_numbers": {
+        "optional": true,
+        "paths": [
+          "props.pageProps.mainColumnData.episodes.seasons[].number",
+          "props.pageProps.mainColumnData.episodes.displayableSeasons.edges[].node.season"
+        ]
+      },
+      "episode_count": {
+        "optional": true,
+        "paths": [
+          "props.pageProps.mainColumnData.episodes.episodes.total",
+          "props.pageProps.mainColumnData.episodes.totalEpisodes.total"
+        ]
+      }
+    }
+  },
+
+  "parental_guide": {
+    "url": "https://www.imdb.com/title/{imdb_id}/parentalguide/",
+    "fields": {
+      "categories": {
+        "paths": [
+          "props.pageProps.contentData.categories[]",
+          "props.pageProps.contentData.contentRatingData.categorySummaries[]"
+        ],
+        "fields": {
+          "id": ["id"],
+          "name": {"optional": true, "paths": ["title", "text"]},
+          "severity": ["severitySummary.text", "severitySummaryText"],
+          "votes": {
+            "optional": true,
+            "paths": ["severityBreakdown[]"],
+            "fields": {"level": ["text"], "votes": ["votes"]}
+          },
+          "spoiler_count": {"optional": true, "paths": ["spoilerItemsCount"]},
+          "comments": {
+            "optional": true,
+            "paths": ["items[]"],
+            "fields": {"text": ["text"], "spoiler": ["isSpoiler"]}
+          }
+        }
+      }
+    }
+  },
+
+  "episodes": {
+    "url": "https://www.imdb.com/title/{imdb_id}/episodes/?season={season}",
+    "fields": {
+      "season_numbers": {
+        "optional": true,
+        "paths": [
+          "props.pageProps.contentData.section.seasons[].value",
+          "props.pageProps.contentData.data.title.episodes.seasons[].number"
+        ]
+      },
+      "has_next_page": {"optional": true, "paths": ["props.pageProps.contentData.section.episodes.hasNextPage"]},
+      "episodes": {
+        "paths": ["props.pageProps.contentData.section.episodes.items[]"],
+        "fields": {
+          "season": {"optional": true, "paths": ["season"]},
+          "number": ["episode"],
+          "id": ["id"],
+          "title": ["titleText"],
+          "release_date": {"optional": true, "type": "date", "paths": ["releaseDate"]},
+          "rating": {"optional": true, "paths": ["aggregateRating"]},
+          "votes": {"optional": true, "paths": ["voteCount"]}
+        }
+      }
+    }
+  }
+}

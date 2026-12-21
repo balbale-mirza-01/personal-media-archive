@@ -12,6 +12,7 @@ from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
 from .models import Credit, Episode, MediaFile, MediaItem, Person, Season
 from .scanner import scan_directory
+from .testing_imdb import FakeImdbMixin
 
 
 class FilenameParserTests(TestCase):
@@ -74,7 +75,7 @@ class ScannerTests(TestCase):
             scan_directory("/nonexistent/path/xyz")
 
 
-class ImdbClientTests(TestCase):
+class ImdbClientTests(FakeImdbMixin, TestCase):
     def test_search_returns_candidates(self):
         cands = search_titles("matrix", 1999)
         self.assertIn("tt0133093", [c["imdb_id"] for c in cands])
@@ -83,7 +84,7 @@ class ImdbClientTests(TestCase):
         d = get_title_details("tt0133093")
         self.assertIsNotNone(d)
         self.assertEqual(d["title"], "The Matrix")
-        self.assertTrue(any(g.lower() in ("action", "sci-fi") for g in d["genres"]))
+        self.assertIn("Action", [g["name"] for g in d["genres"]])
         people = d.get("directors", []) + d.get("stars", [])
         self.assertTrue(any(p.get("nm", "").startswith("nm") for p in people))
 
@@ -91,7 +92,7 @@ class ImdbClientTests(TestCase):
         self.assertIsNone(get_title_details("tt9999999"))
 
 
-class IngestPipelineTests(TestCase):
+class IngestPipelineTests(FakeImdbMixin, TestCase):
     def test_ingest_movie_and_series(self):
         selections = [
             {"imdb_id": "tt0133093", "kind": "movie", "title_guess": "The Matrix",
@@ -136,8 +137,9 @@ class IngestPipelineTests(TestCase):
         self.assertFalse(results[0]["item_created"])
 
 
-class Phase6ApiTests(TestCase):
+class Phase6ApiTests(FakeImdbMixin, TestCase):
     def setUp(self):
+        super().setUp()
         User.objects.create_user("tester", password="pass1234")
         self.client = APIClient()
         token = self.client.post(

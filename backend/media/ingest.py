@@ -6,17 +6,24 @@ A "selection" is one scanned group the user verified against a chosen IMDb id:
 Rules:
   - MediaItem keyed by imdb_id; existing items are enriched, never duplicated.
   - Persons keyed by nm id; credits written as director/creator/actor rows.
-  - Genres/Tags get_or_create by name.
-  - Series -> Season + Episode rows; episode rollups recomputed via selectors.
+  - Genres matched by IMDb id, then name. IMDb franchises become Tags.
+  - Series -> an empty Season per IMDb season, plus Season + Episode rows for
+    scanned files; rollups recomputed via selectors.
   - MediaFile rows created per file (deduped by media_item + file_path);
     episode-linked files attach to their Episode row.
   - Files whose path starts with a HardDrive.mount_path are linked to that drive.
+
+IMDb is read outside any transaction; each selection is then written in its own.
+One failure does not undo the others, and after IMDb blocks a request the
+remaining selections are skipped.
 """
+import logging
 import os
+import re
 
 from django.db import transaction
 
-from . import imdb_scraper
+from .imdb import adapter
 from .imdb_client import get_title_details
 from .models import (
     Credit,
@@ -27,8 +34,15 @@ from .models import (
     MediaItem,
     Person,
     Season,
+    Tag,
 )
-from .selectors import recompute_series
+from .selectors import recompute_season, recompute_series
+
+log = logging.getLogger(__name__)
+
+# Real IMDb interest ids look like in0000001. Older versions of this app
+# invented ids such as in4821937; those may be replaced by a real one.
+INVENTED_GENRE_ID = re.compile(r"^in[1-9]\d{6}$")
 
 
 def _split_name(name):
@@ -103,13 +117,6 @@ def _add_credits(item, details):
                 continue
             characters = [c for c in (p.get("characters") or []) if c]
             credit_defaults = {"order": order}
-            if characters:
-                credit_defaults["character_name"] = characters[0][:255]
-            credit, _c = Credit.objects.get_or_create(
-                media_item=item, person=person, role=role,
-                character_name="" if not characters else None,
-                defaults=credit_defaults,
-            ) if False else (None, False)
             # get_or_create with unique(media,person,role,character_name):
             char = characters[0] if characters else ""
             credit, created = Credit.objects.get_or_create(
@@ -128,48 +135,40 @@ def _add_credits(item, details):
 
 
 def _resolve_genre(entry):
-    """Map one scraped genre dict to a Genre row.
+    """Find or create the Genre row for one scraped genre dict.
 
-    Main genres (Action/Drama/...) become top-level Genre rows; interest-style
-    sub-genres are attached under their closest main genre as parent_genre.
+    Matches by IMDb id first, then by name. A real id set by the user is never
+    overwritten.
     """
-    if isinstance(entry, str):
-        name, imdb_gid, gtype = entry, "", "main"
-    else:
-        name = (entry or {}).get("name") or ""
-        imdb_gid = (entry or {}).get("imdb_genre_id") or ""
-        gtype = (entry or {}).get("genre_type") or "main"
+    name = (entry.get("name") or "").strip()[:100]
     if not name:
         return None
-    defaults = {"genre_type": gtype}
+    imdb_gid = entry.get("imdb_genre_id") or None
+    genre = None
     if imdb_gid:
-        defaults["imdb_genre_id"] = imdb_gid
-    genre, _ = Genre.objects.get_or_create(name=name, defaults=defaults)
-    changed = False
-    if imdb_gid and genre.imdb_genre_id != imdb_gid:
-        # Backfilling the IMDb interest id can collide with an existing row
-        # that already owns it (e.g. seeded genres created without ids).
-        # Merge into the existing row instead of crashing on the unique
-        # constraint.
-        clash = Genre.objects.filter(imdb_genre_id=imdb_gid).exclude(pk=genre.pk).first()
-        if clash:
-            for item in list(MediaItem.objects.filter(genres=genre)):
-                item.genres.add(clash)
-                item.genres.remove(genre)
-            try:
-                genre.subgenres.update(parent_genre=clash)
-            except Exception:  # noqa: BLE001 - best-effort reparent
-                pass
-            genre.delete()
-            return clash
-        genre.imdb_genre_id = imdb_gid
-        changed = True
-    if gtype == "sub" and genre.parent_genre_id is None:
-        # Try to hang the sub-genre under one of this title's main genres.
-        pass
-    if changed:
-        genre.save(update_fields=["imdb_genre_id", "updated_at"])
+        genre = Genre.objects.filter(imdb_genre_id=imdb_gid).first()
+    if genre is None:
+        genre = Genre.objects.filter(name__iexact=name).order_by("pk").first()
+        if genre and imdb_gid and (
+                not genre.imdb_genre_id
+                or INVENTED_GENRE_ID.match(genre.imdb_genre_id)):
+            genre.imdb_genre_id = imdb_gid
+            genre.save(update_fields=["imdb_genre_id", "updated_at"])
+    if genre is None:
+        genre = Genre.objects.create(
+            name=name, imdb_genre_id=imdb_gid,
+            genre_type=entry.get("genre_type") or "main")
     return genre
+
+
+def _add_franchise_tags(item, details):
+    for franchise in details.get("franchises") or []:
+        name = (franchise.get("name") or "").strip()[:100]
+        if not name:
+            continue
+        tag = (Tag.objects.filter(name__iexact=name).first()
+               or Tag.objects.create(name=name))
+        item.tags.add(tag)
 
 
 def _parents_guide_notes(details):
@@ -219,7 +218,10 @@ def _apply_details(item, details):
         fields["languages"] = details["languages"]
     if details.get("countries"):
         fields["countries"] = details["countries"]
-    if details.get("parents_guide"):
+    if details.get("episode_count") is not None:
+        fields["episodes_total"] = details["episode_count"]
+    # An empty guide (page missing or blocked) must not erase a stored one.
+    if (details.get("parents_guide") or {}).get("categories"):
         fields["parents_guide"] = details["parents_guide"]
         notes = _parents_guide_notes(details)
         if notes:
@@ -241,8 +243,7 @@ def _apply_details(item, details):
         genre = _resolve_genre(g)
         if not genre:
             continue
-        (sub_genres if isinstance(g, dict) and g.get("genre_type") == "sub"
-         else main_genres).append(genre)
+        (sub_genres if g.get("genre_type") == "sub" else main_genres).append(genre)
     item.genres.add(*main_genres)
     for sub in sub_genres:
         if not sub.parent_genre_id and main_genres:
@@ -281,74 +282,143 @@ def _attach_file(item, f, episode=None):
     return obj
 
 
-@transaction.atomic
+def _scanned_files(sel):
+    """Every file of a selection, whatever shape it arrived in."""
+    files = list(sel.get("files") or [])
+    for season in sel.get("seasons") or []:
+        for episode in season.get("episodes") or []:
+            files += episode.get("files") or []
+    if sel.get("file_path") and not files:
+        files.append({"file_path": sel["file_path"],
+                      "file_size_bytes": sel.get("file_size_bytes")})
+    return files
+
+
+def _write_series(item, sel, details, entry):
+    """Placeholder seasons from IMDb, then whatever episode files were scanned."""
+    def season_for(number):
+        return Season.objects.get_or_create(
+            media_item=item, season_number=number,
+            defaults={"title": f"Season {number}"},
+        )[0]
+
+    for number in details.get("season_numbers") or []:
+        if number.isdigit():  # IMDb also lists "unknown"
+            season_for(int(number))
+
+    touched = []
+    for season_data in sel.get("seasons") or []:
+        season = season_for(season_data["season"])
+        touched.append(season)
+        for ep_data in season_data.get("episodes") or []:
+            episode, created = Episode.objects.get_or_create(
+                season=season, episode_number=ep_data["episode"],
+                defaults={"title": f"Episode {ep_data['episode']}"},
+            )
+            entry["episodes_created"] += int(created)
+            for f in ep_data.get("files") or []:
+                _attach_file(item, f, episode=episode)
+                entry["files_created"] += 1
+    if not sel.get("seasons"):
+        for f in _scanned_files(sel):
+            _attach_file(item, f)
+            entry["files_created"] += 1
+
+    # Only when episodes changed: with none, the rollup would reset a watch
+    # status the user set by hand.
+    if touched:
+        for season in touched:
+            recompute_season(season)
+        recompute_series(item)
+
+
+def _write_selection(sel, details, entry):
+    imdb_id = entry["imdb_id"]
+    kind = details.get("type") or "movie"
+    if sel.get("kind") and sel["kind"] != kind:
+        entry["warnings"].append(
+            f"scanned as '{sel['kind']}' but IMDb says '{kind}'; using IMDb type")
+
+    item, created = MediaItem.objects.get_or_create(
+        imdb_id=imdb_id,
+        defaults={"title_en": sel.get("title_guess") or details.get("title") or imdb_id,
+                  "media_type": kind},
+    )
+    _apply_details(item, details)
+    _add_franchise_tags(item, details)
+    _add_credits(item, details)
+    entry.update(item_id=item.id, item_created=created,
+                 title=item.title_en, year=item.year)
+
+    if kind == "movie":
+        files = _scanned_files(sel)
+        for f in files:
+            _attach_file(item, f)
+            entry["files_created"] += 1
+        if not files:
+            entry["warnings"].append("no files attached")
+    else:
+        _write_series(item, sel, details, entry)
+
+
+def _new_entry(imdb_id):
+    return {"imdb_id": imdb_id, "status": "ok", "error_code": None, "item_id": None,
+            "item_created": False, "blocked": False, "files_created": 0,
+            "episodes_created": 0, "warnings": []}
+
+
 def ingest_selections(selections, aws_waf_token=None, user_agent=None):
     """Process verified selections. Returns a per-selection result list.
 
-    ``aws_waf_token``/``user_agent`` (optional): manual IMDb WAF credentials
-    pasted in the Scan & Bulk Import UI; installed on this thread so every
-    scrape request in the batch uses them.
+    Each result has ``status`` "ok", "error" or "skipped"; failures also have
+    ``error`` and ``error_code``. ``blocked`` marks the result during which
+    IMDb started rejecting requests.
     """
     if aws_waf_token is not None or user_agent is not None:
-        imdb_scraper.set_request_credentials(
-            aws_waf_token=aws_waf_token, user_agent=user_agent)
+        adapter.set_request_credentials(aws_waf_token, user_agent)
+
     results = []
+    blocked = False
     for sel in selections:
         imdb_id = (sel.get("imdb_id") or "").strip()
-        entry = {"imdb_id": imdb_id, "status": "ok", "item_id": None,
-                 "files_created": 0, "episodes_created": 0, "warnings": []}
+        entry = _new_entry(imdb_id)
         results.append(entry)
+
+        def fail(code, message, status="error"):
+            entry.update(status=status, error_code=code, error=message)
+
         if not imdb_id:
-            entry.update(status="error", error="missing imdb_id")
+            fail("bad_request", "missing imdb_id")
+            continue
+        if blocked:
+            fail("imdb_blocked", "Skipped: IMDb blocked an earlier request", "skipped")
             continue
 
-        details = get_title_details(imdb_id)
-        if not details:
-            entry.update(status="error", error=f"IMDb metadata not found for {imdb_id}")
+        try:
+            details = get_title_details(imdb_id)
+        except adapter.ImdbBlockedError as exc:
+            blocked = entry["blocked"] = True
+            fail("imdb_blocked", str(exc))
+            continue
+        except (adapter.ImdbScrapeError, OSError, ValueError, KeyError) as exc:
+            fail("imdb_error", str(exc))
+            continue
+        if details is None:
+            fail("imdb_not_found", f"IMDb has no title {imdb_id}")
+            continue
+        if not details.get("title"):
+            fail("imdb_error", f"No title found for {imdb_id}; check imdb_data_map.json")
             continue
 
-        kind = sel.get("kind") or details.get("type") or "movie"
-        if kind != details.get("type"):
-            entry["warnings"].append(
-                f"scanned as '{kind}' but IMDb says '{details.get('type')}'; using IMDb type")
-            kind = details.get("type")
-
-        item, created = MediaItem.objects.get_or_create(
-            imdb_id=imdb_id,
-            defaults={"title_en": sel.get("title_guess") or details.get("title") or imdb_id,
-                      "media_type": kind},
-        )
-        entry["item_id"] = item.id
-        entry["item_created"] = created
-        _apply_details(item, details)
-        _add_credits(item, details)
-
-        entry["title"] = item.title_en
-        entry["year"] = item.year
-        if kind == "movie":
-            files = list(sel.get("files") or [])
-            if sel.get("file_path") and not files:
-                files.append({"file_path": sel["file_path"],
-                              "file_size_bytes": sel.get("file_size_bytes")})
-            for f in files:
-                _attach_file(item, f)
-                entry["files_created"] += 1
-            if not files:
-                entry["warnings"].append("no files attached")
-        else:  # series
-            for season_data in sel.get("seasons") or []:
-                season, s_created = Season.objects.get_or_create(
-                    media_item=item, season_number=season_data["season"],
-                    defaults={"title": f"Season {season_data['season']}"},
-                )
-                for ep_data in season_data.get("episodes") or []:
-                    episode, e_created = Episode.objects.get_or_create(
-                        season=season, episode_number=ep_data["episode"],
-                        defaults={"title": f"Episode {ep_data['episode']}"},
-                    )
-                    entry["episodes_created"] += int(e_created)
-                    for f in ep_data.get("files") or []:
-                        _attach_file(item, f, episode=episode)
-                        entry["files_created"] += 1
-            recompute_series(item)
+        entry["warnings"] += details.get("warnings") or []
+        if details.get("blocked"):  # title page worked, a later page did not
+            blocked = entry["blocked"] = True
+        try:
+            with transaction.atomic():
+                _write_selection(sel, details, entry)
+        except Exception as exc:  # noqa: BLE001 - report and go on
+            log.exception("Could not save %s", imdb_id)
+            entry.update(item_id=None, item_created=False,
+                         files_created=0, episodes_created=0)
+            fail("write_failed", str(exc))
     return results

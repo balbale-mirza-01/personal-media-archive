@@ -10,10 +10,12 @@ import {
   Search,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { Badge } from "@/components/Badge";
 
 export default function Genres() {
   const { db, addGenre, updateGenre, deleteGenre } = useStore();
+  const { ro } = useReadOnly();
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null); // {id} or 'new'
   const [form, setForm] = useState(emptyForm());
@@ -63,9 +65,7 @@ export default function Genres() {
   const submit = (e) => {
     e.preventDefault();
     const payload = {
-      imdb_genre_id:
-        form.imdb_genre_id ||
-        `in${Math.floor(Math.random() * 9000000 + 1000000)}`,
+      imdb_genre_id: form.imdb_genre_id.trim(),
       name: form.name,
       description: form.description,
       genre_type: form.genre_type,
@@ -97,6 +97,7 @@ export default function Genres() {
         <button
           onClick={openNew}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-sm font-medium"
+          {...ro}
         >
           <Plus className="h-4 w-4" /> Add Genre
         </button>
@@ -141,12 +142,14 @@ export default function Genres() {
                     <button
                       onClick={() => openEdit(sub)}
                       className="p-1.5 text-slate-400 hover:text-teal-500 rounded"
+                      {...ro}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => remove(sub)}
                       className="p-1.5 text-slate-400 hover:text-rose-500 rounded"
+                      {...ro}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -178,7 +181,7 @@ export default function Genres() {
                 onChange={(e) =>
                   setForm({ ...form, imdb_genre_id: e.target.value })
                 }
-                placeholder="in#######"
+                placeholder="Optional, like in0000001"
                 className="input font-mono"
               />
             </Field>
@@ -247,6 +250,7 @@ export default function Genres() {
 }
 
 function GenreNode({ genre, mediaCount, onEdit, onDelete, children }) {
+  const { ro } = useReadOnly();
   const [open, setOpen] = useState(true);
   const hasChildren = React.Children.count(children) > 0;
   return (
@@ -279,12 +283,14 @@ function GenreNode({ genre, mediaCount, onEdit, onDelete, children }) {
           <button
             onClick={() => onEdit(genre)}
             className="p-1.5 text-slate-400 hover:text-teal-500 rounded"
+            {...ro}
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => onDelete(genre)}
             className="p-1.5 text-slate-400 hover:text-rose-500 rounded"
+            {...ro}
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>

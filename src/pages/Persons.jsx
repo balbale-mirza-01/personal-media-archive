@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Users, Plus, Pencil, Trash2, Search } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { Badge } from "@/components/Badge";
 import { Modal, Field } from "./Genres";
 import { fullName } from "@/lib/store";
@@ -8,6 +9,7 @@ import { useNavigate } from "react-router-dom";
 
 export default function Persons() {
   const { db, addPerson, updatePerson, deletePerson } = useStore();
+  const { ro } = useReadOnly();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
@@ -121,6 +123,7 @@ export default function Persons() {
         <button
           onClick={openNew}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-sm font-medium"
+          {...ro}
         >
           <Plus className="h-4 w-4" /> Add Person
         </button>
@@ -177,6 +180,7 @@ export default function Persons() {
                       openEdit(p);
                     }}
                     className="p-1.5 text-slate-400 hover:text-teal-500 rounded"
+                    {...ro}
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
@@ -186,6 +190,7 @@ export default function Persons() {
                       remove(p);
                     }}
                     className="p-1.5 text-slate-400 hover:text-rose-500 rounded"
+                    {...ro}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -10,6 +10,7 @@ import {
   Bookmark,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { Modal, Field } from "@/pages/Genres";
 import { RatingPill } from "@/components/Stars";
 import { ContextBadge, StatusBadge, MpaBadge } from "@/components/Badge";
@@ -41,6 +42,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default function Watchlist() {
   const { db, updateMedia } = useStore();
+  const { ro } = useReadOnly();
   const [context, setContext] = useState("all");
   const [sort, setSort] = useState("added_desc");
   const [adding, setAdding] = useState(false);
@@ -144,6 +146,7 @@ export default function Watchlist() {
           <button
             onClick={() => setAdding(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-sm font-medium"
+            {...ro}
           >
             <Plus className="h-4 w-4" /> Add to Watchlist
           </button>
@@ -223,6 +226,7 @@ export default function Watchlist() {
                   onClick={() => setEditEntry(m)}
                   className="p-1.5 text-slate-400 hover:text-teal-500 rounded"
                   title="Edit entry"
+                  {...ro}
                 >
                   <Pencil className="h-4 w-4" />
                 </button>
@@ -230,6 +234,7 @@ export default function Watchlist() {
                   onClick={() => remove(m)}
                   className="p-1.5 text-slate-400 hover:text-rose-500 rounded"
                   title="Remove from watchlist"
+                  {...ro}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

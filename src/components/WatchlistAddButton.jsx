@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Bookmark, ChevronDown, Check, X } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { cn } from "@/lib/utils";
 
 const OPTIONS = [
@@ -11,6 +12,7 @@ const OPTIONS = [
 
 export function WatchlistAddButton({ media }) {
   const { updateMedia } = useStore();
+  const { ro } = useReadOnly();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const onList = media.watchlist_context && media.watch_status !== "watched";
@@ -51,6 +53,7 @@ export function WatchlistAddButton({ media }) {
             ? "text-teal-600 dark:text-teal-400"
             : "text-slate-400 hover:text-teal-500",
         )}
+        {...ro}
       >
         <Bookmark
           className={cn("h-4 w-4", onList && "fill-teal-500 text-teal-500")}

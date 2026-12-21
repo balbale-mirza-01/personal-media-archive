@@ -11,12 +11,16 @@ import {
   Trash2,
   RefreshCw,
   ListChecks,
+  KeyRound,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { parseFilename, uid } from "@/lib/store";
 import { scanApi } from "@/api/endpoints";
 import { getToken } from "@/api/client";
 import { cn } from "@/lib/utils";
+import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 
 const VIDEO_EXT = [".mkv", ".mp4"];
 const IMDB_ID_RE = /^tt\d{7,10}$/i;
@@ -172,7 +176,7 @@ function localMatchRow(line) {
 }
 
 export default function Scan() {
-  const { db, mode, refresh, addMedia } = useStore();
+  const { db, mode, readOnly, refresh, addMedia } = useStore();
   const fileInputRef = useRef(null);
 
   // ----- US4: folder scanner state -----
@@ -193,11 +197,22 @@ export default function Scan() {
   const [importing, setImporting] = useState(false);
   const [log, setLog] = useState([]);
 
+  // ----- IMDb connection: opens by itself when IMDb blocks a request -----
+  const [imdbOpen, setImdbOpen] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+
   const appendLog = (msg) =>
     setLog((l) => [
       ...l,
       { id: uid("log"), msg, time: new Date().toLocaleTimeString() },
     ]);
+
+  const markBlocked = (msg) => {
+    setBlocked(true);
+    setImdbOpen(true);
+    appendLog(msg);
+  };
+  const isBlockedError = (err) => err?.payload?.code === "imdb_blocked";
 
   const notify = (kind, msg) => {
     setNotice({ kind, msg });
@@ -273,6 +288,10 @@ export default function Scan() {
         }));
         setRows(mapped);
         setSummary(data.summary || null);
+        if (data.summary?.blocked)
+          markBlocked(
+            "IMDb blocked the title lookup. Add a fresh token (IMDb connection) before importing.",
+          );
         appendLog(
           `Batch match: ${mapped.length} row(s) — ` +
             `${data.summary?.auto_matched ?? 0} auto, ${data.summary?.verified_id ?? 0} verified, ` +
@@ -298,6 +317,7 @@ export default function Scan() {
     } catch (err) {
       setMatchError(err.message || "Batch matching failed.");
       appendLog(`Batch match failed: ${err.message}`);
+      if (isBlockedError(err)) markBlocked("IMDb blocked the request.");
     } finally {
       setMatching(false);
     }
@@ -358,8 +378,12 @@ export default function Scan() {
     if (!confirmedRows.length) return;
     setImporting(true);
     appendLog(
-      `Importing ${confirmedRows.length} confirmed item(s) via IMDb scrape…`,
+      `Importing ${confirmedRows.length} confirmed item(s) via IMDb scrape… ` +
+        `IMDb is asked slowly, about 3 seconds per title, so this takes ` +
+        `about ${Math.max(1, Math.ceil((confirmedRows.length * 3) / 60))} minute(s).`,
     );
+    // In API mode only the rows that were really imported leave the table.
+    let importedIds = null;
     try {
       if (getToken() && mode !== "local") {
         const selections = confirmedRows.map((r) => {
@@ -381,14 +405,12 @@ export default function Scan() {
             title_guess: r.parsed_title || undefined,
             year: r.year || undefined,
           };
-          if (kind === "series") {
-            // Group scanned episode files under season 1 as a starting point;
-            // ingest accepts seasons:[{season, episodes:[{episode, files}]}].
-            const epNums = (r.query.match(/S(\d{1,2})E(\d{1,3})/i) || []).slice(
-              1,
-            );
-            const season = epNums[0] ? parseInt(epNums[0], 10) : 1;
-            const episode = epNums[1] ? parseInt(epNums[1], 10) : 1;
+          // Only a line that names an episode (S01E02) creates one. A series
+          // without it just gets the empty seasons IMDb lists.
+          const epNums = r.query.match(/S(\d{1,2})E(\d{1,3})/i);
+          if (kind === "series" && epNums) {
+            const season = parseInt(epNums[1], 10);
+            const episode = parseInt(epNums[2], 10);
             sel.seasons = [{ season, episodes: [{ episode, files }] }];
           } else {
             sel.files = files;
@@ -398,16 +420,34 @@ export default function Scan() {
         const data = await scanApi.ingest(selections);
         const results = data.results || [];
         const ok = results.filter((x) => x.status === "ok").length;
-        const failed = results.filter((x) => x.status === "error");
+        const failed = results.filter((x) => x.status !== "ok");
+        importedIds = new Set(
+          results.filter((x) => x.status === "ok").map((x) => x.imdb_id),
+        );
         failed.forEach((f) =>
-          appendLog(`Import error ${f.imdb_id}: ${f.error}`),
+          appendLog(
+            f.status === "skipped"
+              ? `Skipped ${f.imdb_id}: IMDb blocked an earlier title, so this one was not tried.`
+              : `Import error ${f.imdb_id}${f.error_code ? ` (${f.error_code})` : ""}: ${f.error}`,
+          ),
+        );
+        results.forEach((r) =>
+          (r.warnings || []).forEach((w) =>
+            appendLog(`Warning ${r.imdb_id}: ${w}`),
+          ),
         );
         appendLog(`Import done: ${ok}/${results.length} succeeded.`);
+        if (data.blocked)
+          markBlocked(
+            "IMDb blocked the request. Add a fresh token, then import the remaining rows again.",
+          );
         notify(
           ok === results.length ? "ok" : "err",
           ok === results.length
             ? `Successfully imported ${ok} item(s) into the catalog.`
-            : `Imported ${ok} item(s); ${failed.length} failed (see activity log).`,
+            : data.blocked
+              ? `Imported ${ok} item(s). IMDb blocked the rest: add a fresh token, then import them again.`
+              : `Imported ${ok} item(s); ${failed.length} failed (see activity log).`,
         );
         await refresh();
       } else {
@@ -428,10 +468,17 @@ export default function Scan() {
           `Added ${confirmedRows.length} item(s) to the local catalog.`,
         );
       }
-      setRows((rs) => rs.filter((r) => !(r.confirmed && r.chosen_id)));
+      setRows((rs) =>
+        rs.filter(
+          (r) =>
+            !(r.confirmed && r.chosen_id) ||
+            (importedIds !== null && !importedIds.has(r.chosen_id.trim())),
+        ),
+      );
     } catch (err) {
       notify("err", `Import failed: ${err.message}`);
       appendLog(`Import failed: ${err.message}`);
+      if (isBlockedError(err)) markBlocked("IMDb blocked the request.");
     } finally {
       setImporting(false);
     }
@@ -454,7 +501,7 @@ export default function Scan() {
       countries: [],
       mpa_rating: "",
       parents_guide_notes: {},
-      personal_parental_notes: "",
+      parental_notes: "",
       watch_status: "unwatched",
       notes: `Imported via bulk match from "${m.source_query}"`,
       genre_ids: [],
@@ -473,6 +520,20 @@ export default function Scan() {
   }
 
   const driveOptions = db.hardDrives || [];
+
+  if (readOnly) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-6 text-sm">
+        <h2 className="font-semibold text-foreground mb-1">
+          Scanning and importing need the backend
+        </h2>
+        <p className="text-slate-500 dark:text-slate-400">
+          The app is showing the read-only offline copy. Reconnect to the
+          backend to scan folders, match titles on IMDb or import them.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -511,6 +572,45 @@ export default function Scan() {
           </div>
         )}
       </div>
+
+      {blocked && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="flex-1">
+            IMDb blocked the request. Add a fresh token below, then import
+            again. Titles that were not tried are still in the review table.
+          </span>
+          <button
+            onClick={() => setBlocked(false)}
+            className="rounded-md border border-amber-300 px-2.5 py-1 text-xs font-medium hover:bg-amber-100 dark:border-amber-500/40 dark:hover:bg-amber-500/20"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* IMDb connection (collapsible) */}
+      <section className="rounded-xl border border-border bg-card">
+        <button
+          onClick={() => setImdbOpen((o) => !o)}
+          className="flex w-full items-center gap-2 px-5 py-3 text-left font-semibold text-foreground"
+        >
+          {imdbOpen ? (
+            <ChevronDown className="h-4 w-4 text-slate-400" />
+          ) : (
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          )}
+          <KeyRound className="h-4 w-4 text-teal-600" /> IMDb connection
+        </button>
+        {imdbOpen && (
+          <div className="border-t border-border p-5">
+            <ImdbCredentialsPanel />
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {/* ---------- Left column: US4 folder scanner + bulk list ---------- */}

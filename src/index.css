@@ -107,3 +107,9 @@
     background: transparent;
   }
 }
+
+/* Write controls disabled while the app shows the offline copy */
+[data-readonly-ctl]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

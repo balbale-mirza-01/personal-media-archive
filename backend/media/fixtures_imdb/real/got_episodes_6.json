@@ -1,0 +1,213 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      },
+      {
+       "value": "3"
+      },
+      {
+       "value": "4"
+      },
+      {
+       "value": "5"
+      },
+      {
+       "value": "6"
+      },
+      {
+       "value": "7"
+      },
+      {
+       "value": "8"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "6",
+        "episode": "1",
+        "id": "tt3658014",
+        "titleText": "The Red Woman",
+        "releaseDate": {
+         "month": 4,
+         "day": 24,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.4,
+        "voteCount": 59608
+       },
+       {
+        "season": "6",
+        "episode": "2",
+        "id": "tt4077554",
+        "titleText": "Home",
+        "releaseDate": {
+         "month": 5,
+         "day": 1,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.2,
+        "voteCount": 68751
+       },
+       {
+        "season": "6",
+        "episode": "3",
+        "id": "tt4131606",
+        "titleText": "Oathbreaker",
+        "releaseDate": {
+         "month": 5,
+         "day": 8,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 54039
+       },
+       {
+        "season": "6",
+        "episode": "4",
+        "id": "tt4283016",
+        "titleText": "Book of the Stranger",
+        "releaseDate": {
+         "month": 5,
+         "day": 15,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9,
+        "voteCount": 59013
+       },
+       {
+        "season": "6",
+        "episode": "5",
+        "id": "tt4283028",
+        "titleText": "The Door",
+        "releaseDate": {
+         "month": 5,
+         "day": 22,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.7,
+        "voteCount": 112931
+       },
+       {
+        "season": "6",
+        "episode": "6",
+        "id": "tt4283054",
+        "titleText": "Blood of My Blood",
+        "releaseDate": {
+         "month": 5,
+         "day": 29,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.3,
+        "voteCount": 52992
+       },
+       {
+        "season": "6",
+        "episode": "7",
+        "id": "tt4283060",
+        "titleText": "The Broken Man",
+        "releaseDate": {
+         "month": 6,
+         "day": 5,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.5,
+        "voteCount": 52212
+       },
+       {
+        "season": "6",
+        "episode": "8",
+        "id": "tt4283074",
+        "titleText": "No One",
+        "releaseDate": {
+         "month": 6,
+         "day": 12,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.3,
+        "voteCount": 56944
+       },
+       {
+        "season": "6",
+        "episode": "9",
+        "id": "tt4283088",
+        "titleText": "Battle of the Bastards",
+        "releaseDate": {
+         "month": 6,
+         "day": 19,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.9,
+        "voteCount": 317621
+       },
+       {
+        "season": "6",
+        "episode": "10",
+        "id": "tt4283094",
+        "titleText": "The Winds of Winter",
+        "releaseDate": {
+         "month": 6,
+         "day": 26,
+         "year": 2016,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.9,
+        "voteCount": 235360
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        },
+        {
+         "number": 2
+        },
+        {
+         "number": 3
+        },
+        {
+         "number": 4
+        },
+        {
+         "number": 5
+        },
+        {
+         "number": 6
+        },
+        {
+         "number": 7
+        },
+        {
+         "number": 8
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

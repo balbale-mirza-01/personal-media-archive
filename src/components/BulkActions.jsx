@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { Trash2, Tag, HardDrive, X, Shapes } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { Modal, Field } from "@/pages/Genres";
 import { cn } from "@/lib/utils";
 
 export function BulkActions({ selectedIds, onClear }) {
   const { db, deleteMedia, updateMedia, bulkAddTags } = useStore();
+  const { ro } = useReadOnly();
   const [tagOpen, setTagOpen] = useState(false);
   const [labelOpen, setLabelOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
@@ -87,24 +89,28 @@ export function BulkActions({ selectedIds, onClear }) {
         <button
           onClick={() => setTagOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:border-teal-400"
+          {...ro}
         >
           <Tag className="h-3.5 w-3.5" /> Genres
         </button>
         <button
           onClick={() => setLabelOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:border-teal-400"
+          {...ro}
         >
           <Shapes className="h-3.5 w-3.5" /> Tags
         </button>
         <button
           onClick={() => setMoveOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:border-teal-400"
+          {...ro}
         >
           <HardDrive className="h-3.5 w-3.5" /> Move
         </button>
         <button
           onClick={handleDelete}
           className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-700 px-3 py-1.5 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-800/30"
+          {...ro}
         >
           <Trash2 className="h-3.5 w-3.5" /> Delete
         </button>
