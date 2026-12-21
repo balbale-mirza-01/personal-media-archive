@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 
 export function SeriesTree({ media, fetcher }) {
   const { mode } = useStore();
@@ -133,6 +134,7 @@ const compact = new Intl.NumberFormat("en", { notation: "compact" });
 
 function EpisodeRow({ mediaId, episode }) {
   const { setEpisodeStatus } = useStore();
+  const { ro } = useReadOnly();
   const unaired = isUnaired(episode);
   const watched = !unaired && episode.watch_status === "watched";
   return (
@@ -154,6 +156,7 @@ function EpisodeRow({ mediaId, episode }) {
             ? "bg-teal-500 border-teal-500 text-white"
             : "border-slate-300 dark:border-slate-600 text-transparent hover:border-teal-400",
         )}
+        {...ro}
       >
         <Eye className={cn("h-3.5 w-3.5", watched ? "text-white" : "hidden")} />
       </button>

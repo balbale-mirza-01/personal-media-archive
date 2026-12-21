@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Upload,
   RefreshCw,
@@ -9,12 +9,15 @@ import {
   Database,
   FileJson,
   FileSpreadsheet,
-  AlertTriangle,
+  HardDriveDownload,
   Shapes,
   KeyRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
+import { getSnapshotMeta } from "@/lib/offlineStore";
+import { formatSynced } from "@/lib/formatSynced";
 import { Modal, Field } from "./Genres";
 import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 import { formatFileSize, driveUsedSpace } from "@/lib/store";
@@ -23,7 +26,9 @@ export default function Settings() {
   const {
     db,
     mode,
+    snapshotMeta,
     syncLocalFromBackend,
+    clearOfflineCopy,
     importData,
     addHardDrive,
     updateHardDrive,
@@ -32,6 +37,7 @@ export default function Settings() {
     updateTag,
     deleteTag,
   } = useStore();
+  const { ro } = useReadOnly();
   const fileRef = useRef(null);
   const [msg, setMsg] = useState(null);
   const [syncing, setSyncing] = useState(false);
@@ -205,25 +211,40 @@ export default function Settings() {
     }
   };
 
-  // ---- Sync local copy with backend ----
+  // ---- Offline copy ----
+  const [storedMeta, setStoredMeta] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    getSnapshotMeta()
+      .then((m) => alive && setStoredMeta(m || null))
+      .catch(() => alive && setStoredMeta(null));
+    return () => {
+      alive = false;
+    };
+  }, [snapshotMeta, syncing]);
   const onSyncLocal = async () => {
-    if (
-      !confirm(
-        "Replace the local (browser) copy of your data with the current data from the backend?",
-      )
-    )
-      return;
     setSyncing(true);
     try {
       const snapshot = await syncLocalFromBackend();
       flash(
-        `Local copy updated from backend (${snapshot.media.length} titles synced).`,
+        `Offline copy refreshed (${snapshot.media.length} titles stored).`,
       );
     } catch (e) {
-      flash(`Sync failed: ${e?.message || "backend unreachable"}`, "error");
+      flash(`Refresh failed: ${e?.message || "backend unreachable"}`, "error");
     } finally {
       setSyncing(false);
     }
+  };
+  const onClearCopy = async () => {
+    if (
+      !confirm(
+        "Delete the offline copy stored in this browser? Your data in the backend is not touched.",
+      )
+    )
+      return;
+    await clearOfflineCopy();
+    setStoredMeta(null);
+    flash("Offline copy deleted.");
   };
 
   return (
@@ -242,8 +263,8 @@ export default function Settings() {
           <Database className="h-5 w-5 text-teal-500" /> Backup & Export
         </h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Export your full catalog or import a previous backup. Data is stored
-          locally in your browser.
+          Export your full catalog or import a previous backup. Exports work
+          offline too.
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
@@ -273,6 +294,7 @@ export default function Settings() {
           <button
             onClick={() => fileRef.current?.click()}
             className="flex items-start gap-3 rounded-lg border border-border p-4 hover:border-teal-400 hover:bg-teal-50/30 dark:hover:bg-teal-500/5 transition-colors text-left"
+            {...ro}
           >
             <Upload className="h-5 w-5 text-teal-500 mt-0.5" />
             <div>
@@ -307,6 +329,7 @@ export default function Settings() {
           <button
             onClick={openNewHd}
             className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:border-teal-400"
+            {...ro}
           >
             <Plus className="h-4 w-4" /> Add Drive
           </button>
@@ -348,6 +371,7 @@ export default function Settings() {
                     onClick={() =>
                       updateHardDrive(h.id, { is_connected: !h.is_connected })
                     }
+                    {...ro}
                     className="text-xs text-teal-600 dark:text-teal-400 hover:underline whitespace-nowrap"
                   >
                     {h.is_connected ? "Disconnect" : "Connect"}
@@ -356,6 +380,7 @@ export default function Settings() {
                     onClick={() => openEditHd(h)}
                     className="p-1.5 text-slate-400 hover:text-teal-500 rounded"
                     title="Edit"
+                    {...ro}
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
@@ -364,6 +389,7 @@ export default function Settings() {
                       confirm(`Delete ${h.label}?`) && deleteHardDrive(h.id)
                     }
                     className="p-1.5 text-slate-400 hover:text-rose-500 rounded"
+                    {...ro}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -414,6 +440,7 @@ export default function Settings() {
               setTagForm({ name: "" });
             }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-3 py-1.5 text-sm font-medium"
+            {...ro}
           >
             <Plus className="h-4 w-4" /> New Tag
           </button>
@@ -442,6 +469,7 @@ export default function Settings() {
                   }}
                   className="p-0.5 text-slate-400 hover:text-teal-500 rounded"
                   title="Rename tag"
+                  {...ro}
                 >
                   <Pencil className="h-3 w-3" />
                 </button>
@@ -449,6 +477,7 @@ export default function Settings() {
                   onClick={() => removeTag(t)}
                   className="p-0.5 text-slate-400 hover:text-rose-500 rounded"
                   title="Delete tag"
+                  {...ro}
                 >
                   <Trash2 className="h-3 w-3" />
                 </button>
@@ -461,35 +490,62 @@ export default function Settings() {
         </div>
       </section>
 
-      {/* Danger zone */}
-      <section className="rounded-xl border border-rose-200 dark:border-rose-800/50 bg-rose-50/30 dark:bg-rose-500/5 p-6">
-        <h3 className="font-semibold text-rose-700 dark:text-rose-400 flex items-center gap-2 mb-1">
-          <AlertTriangle className="h-5 w-5" /> Danger Zone
+      {/* Offline copy */}
+      <section className="rounded-xl border border-border bg-card p-6">
+        <h3 className="font-semibold text-foreground flex items-center gap-2 mb-1">
+          <HardDriveDownload className="h-5 w-5 text-teal-500" /> Offline copy
         </h3>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">
-          Update the local (browser) copy of your data so it matches the current
-          data in the backend. The frontend stays connected to the backend APIs;
-          the refreshed copy is only what the app falls back on if the backend
-          becomes unreachable.
+        <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">
+          A read-only copy of your catalog is kept in this browser. When the
+          backend is not reachable the app opens it so you can still browse.
+          It refreshes by itself while you are connected.
         </p>
-        <p className="text-xs text-slate-400 dark:text-slate-500 mb-4">
-          {mode === "api"
-            ? "Connected to the backend — ready to sync."
-            : "Not connected to the backend right now. Log in first, then sync."}
-        </p>
-        <button
-          onClick={onSyncLocal}
-          disabled={syncing || mode !== "api"}
-          title={
-            mode !== "api"
-              ? "Connect to the backend (log in) before syncing."
-              : undefined
-          }
-          className="inline-flex items-center gap-2 rounded-lg border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 px-4 py-2 text-sm font-medium hover:bg-rose-100 dark:hover:bg-rose-800/30 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Syncing…" : "Sync Local Copy With Backend"}
-        </button>
+        {storedMeta ? (
+          <dl className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
+            <div className="flex gap-2">
+              <dt className="text-slate-500 dark:text-slate-400">
+                Last synced
+              </dt>
+              <dd className="text-foreground">
+                {formatSynced(storedMeta.synced_at)}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="text-slate-500 dark:text-slate-400">Stored</dt>
+              <dd className="text-foreground">
+                {storedMeta.counts?.media ?? 0} titles,{" "}
+                {storedMeta.counts?.genres ?? 0} genres,{" "}
+                {storedMeta.counts?.persons ?? 0} persons,{" "}
+                {storedMeta.counts?.hard_drives ?? 0} drives,{" "}
+                {storedMeta.counts?.tags ?? 0} tags
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <p className="mb-4 text-sm text-slate-500 dark:text-slate-400">
+            No offline copy yet. Connect to the backend once to create one.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={onSyncLocal}
+            disabled={syncing || mode !== "api"}
+            title={
+              mode !== "api" ? "Needs the backend (log in first)" : undefined
+            }
+            className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:border-teal-400 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+            {syncing ? "Refreshing…" : "Refresh now"}
+          </button>
+          <button
+            onClick={onClearCopy}
+            disabled={!storedMeta}
+            className="inline-flex items-center gap-2 rounded-lg border border-rose-300 dark:border-rose-700 text-rose-600 dark:text-rose-400 px-4 py-2 text-sm font-medium hover:bg-rose-50 dark:hover:bg-rose-800/30 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Trash2 className="h-4 w-4" /> Clear offline copy
+          </button>
+        </div>
       </section>
 
       {editingHd && (

@@ -11,6 +11,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { authApi } from "@/api/endpoints";
 import { setToken } from "@/api/client";
 import { pingBackend } from "@/lib/backendStatus";
+import { getSnapshotMeta } from "@/lib/offlineStore";
+import { formatSynced } from "@/lib/formatSynced";
 import { cn } from "@/lib/utils";
 
 const ACCOUNTS = [
@@ -31,10 +33,14 @@ const ACCOUNTS = [
 export default function Login() {
   const { login } = useAuth();
   const [backendOnline, setBackendOnline] = useState(null); // null = checking
+  const [copyMeta, setCopyMeta] = useState(undefined); // undefined = loading, null = none
 
   useEffect(() => {
     let alive = true;
     pingBackend().then((ok) => alive && setBackendOnline(ok));
+    getSnapshotMeta()
+      .then((m) => alive && setCopyMeta(m || null))
+      .catch(() => alive && setCopyMeta(null));
     return () => {
       alive = false;
     };
@@ -43,8 +49,8 @@ export default function Login() {
   const signIn = async (acc) => {
     // Try to obtain a DRF token from the Django backend (Phase 7).
     // Demo credentials match the seeded users: username = role, pass demo1234.
-    // If the backend is offline we stay in local mode — the demo login page
-    // keeps working exactly as before.
+    // If the backend is offline the app opens the stored offline copy
+    // (read-only) when there is one.
     try {
       const res = await authApi.token(acc.role, "demo1234");
       if (res?.token) setToken(res.token);
@@ -70,7 +76,7 @@ export default function Login() {
 
         <div className="rounded-2xl border border-border bg-card p-6 space-y-3">
           {/* Backend connection indicator (Phase 7): shows whether the Django
-              DRF API is reachable. Offline => app runs on the local demo store. */}
+              DRF API is reachable. Offline => read-only offline copy. */}
           <div
             className={cn(
               "flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium",
@@ -97,10 +103,16 @@ export default function Login() {
             {backendOnline === false && (
               <>
                 <WifiOff className="h-3.5 w-3.5" />
-                Backend offline — running in local demo mode. Start it with
-                <code className="ml-1 rounded bg-amber-100 px-1 py-0.5 font-mono dark:bg-amber-900/50">
-                  python manage.py runserver 8000
-                </code>
+                {copyMeta
+                  ? `Backend offline. Signing in opens your offline copy (read-only), last synced ${formatSynced(copyMeta.synced_at)}, ${copyMeta.counts?.media ?? 0} titles.`
+                  : copyMeta === null
+                    ? "Backend offline and no offline copy yet. Connect to the backend once to create one. Start it with"
+                    : "Backend offline."}
+                {copyMeta === null && (
+                  <code className="ml-1 rounded bg-amber-100 px-1 py-0.5 font-mono dark:bg-amber-900/50">
+                    python manage.py runserver 8000
+                  </code>
+                )}
               </>
             )}
           </div>
@@ -147,7 +159,7 @@ export default function Login() {
           ))}
         </div>
         <p className="text-center text-xs text-slate-400 dark:text-slate-500 mt-4">
-          Demo mode — no real credentials needed.
+          Demo accounts, no real credentials needed.
         </p>
       </div>
     </div>

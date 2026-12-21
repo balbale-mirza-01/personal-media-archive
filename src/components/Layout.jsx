@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Menu, LogOut, Database, HardDriveDownload } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { ThemeToggle } from "./ThemeToggle";
+import { OfflineBanner } from "./OfflineBanner";
 import { getDemoUser, clearDemoUser } from "@/lib/demoAuth";
 import { useStore } from "@/lib/StoreContext";
 import { getToken, setToken } from "@/api/client";
@@ -95,6 +96,7 @@ export function Layout() {
             <ThemeToggle />
           </div>
         </header>
+        <OfflineBanner />
         <main className="flex-1 px-4 lg:px-6 py-6 max-w-[1400px] w-full mx-auto">
           <Outlet />
         </main>

@@ -176,7 +176,7 @@ function localMatchRow(line) {
 }
 
 export default function Scan() {
-  const { db, mode, refresh, addMedia } = useStore();
+  const { db, mode, readOnly, refresh, addMedia } = useStore();
   const fileInputRef = useRef(null);
 
   // ----- US4: folder scanner state -----
@@ -520,6 +520,20 @@ export default function Scan() {
   }
 
   const driveOptions = db.hardDrives || [];
+
+  if (readOnly) {
+    return (
+      <div className="rounded-xl border border-border bg-card p-6 text-sm">
+        <h2 className="font-semibold text-foreground mb-1">
+          Scanning and importing need the backend
+        </h2>
+        <p className="text-slate-500 dark:text-slate-400">
+          The app is showing the read-only offline copy. Reconnect to the
+          backend to scan folders, match titles on IMDb or import them.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
