@@ -16,7 +16,7 @@ from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
 from .models import (
-    Credit, Episode, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag,
+    Episode, Genre, HardDrive, MediaItem, Person, Season, Tag,
 )
 from .scanner import scan_directory
 from .selectors import UNAIRED_EPISODE, recompute_season, recompute_series
