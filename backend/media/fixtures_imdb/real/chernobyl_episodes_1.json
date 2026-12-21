@@ -1,0 +1,101 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "1",
+        "episode": "1",
+        "id": "tt8162428",
+        "titleText": "1:23:45",
+        "releaseDate": {
+         "month": 5,
+         "day": 6,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.4,
+        "voteCount": 67579
+       },
+       {
+        "season": "1",
+        "episode": "2",
+        "id": "tt8482972",
+        "titleText": "Please Remain Calm",
+        "releaseDate": {
+         "month": 5,
+         "day": 13,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.6,
+        "voteCount": 62370
+       },
+       {
+        "season": "1",
+        "episode": "3",
+        "id": "tt9166672",
+        "titleText": "Open Wide, O Earth",
+        "releaseDate": {
+         "month": 5,
+         "day": 20,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.5,
+        "voteCount": 57495
+       },
+       {
+        "season": "1",
+        "episode": "4",
+        "id": "tt9166678",
+        "titleText": "The Happiness of All Mankind",
+        "releaseDate": {
+         "month": 5,
+         "day": 27,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.3,
+        "voteCount": 54453
+       },
+       {
+        "season": "1",
+        "episode": "5",
+        "id": "tt9166696",
+        "titleText": "Vichnaya Pamyat",
+        "releaseDate": {
+         "month": 6,
+         "day": 3,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.8,
+        "voteCount": 74991
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

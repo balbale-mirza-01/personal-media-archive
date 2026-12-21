@@ -1,0 +1,157 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      },
+      {
+       "value": "3"
+      },
+      {
+       "value": "4"
+      },
+      {
+       "value": "5"
+      },
+      {
+       "value": "6"
+      },
+      {
+       "value": "7"
+      },
+      {
+       "value": "8"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "8",
+        "episode": "1",
+        "id": "tt5924366",
+        "titleText": "Winterfell",
+        "releaseDate": {
+         "month": 4,
+         "day": 14,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 7.6,
+        "voteCount": 163128
+       },
+       {
+        "season": "8",
+        "episode": "2",
+        "id": "tt6027908",
+        "titleText": "A Knight of the Seven Kingdoms",
+        "releaseDate": {
+         "month": 4,
+         "day": 21,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 7.9,
+        "voteCount": 163152
+       },
+       {
+        "season": "8",
+        "episode": "3",
+        "id": "tt6027912",
+        "titleText": "The Long Night",
+        "releaseDate": {
+         "month": 4,
+         "day": 28,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 7.5,
+        "voteCount": 259690
+       },
+       {
+        "season": "8",
+        "episode": "4",
+        "id": "tt6027914",
+        "titleText": "The Last of the Starks",
+        "releaseDate": {
+         "month": 5,
+         "day": 5,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 5.5,
+        "voteCount": 198425
+       },
+       {
+        "season": "8",
+        "episode": "5",
+        "id": "tt6027916",
+        "titleText": "The Bells",
+        "releaseDate": {
+         "month": 5,
+         "day": 12,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 5.9,
+        "voteCount": 230692
+       },
+       {
+        "season": "8",
+        "episode": "6",
+        "id": "tt6027920",
+        "titleText": "The Iron Throne",
+        "releaseDate": {
+         "month": 5,
+         "day": 19,
+         "year": 2019,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 4,
+        "voteCount": 310760
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        },
+        {
+         "number": 2
+        },
+        {
+         "number": 3
+        },
+        {
+         "number": 4
+        },
+        {
+         "number": 5
+        },
+        {
+         "number": 6
+        },
+        {
+         "number": 7
+        },
+        {
+         "number": 8
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

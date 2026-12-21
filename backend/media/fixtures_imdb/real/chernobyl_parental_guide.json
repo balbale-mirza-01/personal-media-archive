@@ -1,0 +1,255 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "categories": [
+     {
+      "id": "NUDITY",
+      "title": "Sex & Nudity",
+      "severitySummary": {
+       "text": "Mild"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 492
+       },
+       {
+        "text": "Mild",
+        "votes": 1181
+       },
+       {
+        "text": "Moderate",
+        "votes": 557
+       },
+       {
+        "text": "Severe",
+        "votes": 340
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Ep 4 @ 11:40 - Three men&#39;s buttocks are seen as they use an outdoor bathroom.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Ep 3 @ 38:57 - Coal miners strip fully naked to work on the nuclear power plant. Full frontal and anterior nudity shown. One hundred men&#39;s genitalia shown.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Kissing scene in the first episode. Around 11:48 timestamp.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "VIOLENCE",
+      "title": "Violence & Gore",
+      "severitySummary": {
+       "text": "Moderate"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 35
+       },
+       {
+        "text": "Mild",
+        "votes": 115
+       },
+       {
+        "text": "Moderate",
+        "votes": 650
+       },
+       {
+        "text": "Severe",
+        "votes": 718
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Characters are depicted suffering the painful after-effects of acute radiation syndrome, with blackened, swollen lips and eyes and leathery white skin covered in bleeding sores. Very graphic, gory, and very unpleasant to watch.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A man hangs himself (mostly off-screen).",
+        "isSpoiler": false
+       },
+       {
+        "text": "A character coughs heavily into a handkerchief, it is shown later with blood on it.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A character&#39;s hand is severely burned after handling a radioactive object. Chunks of flesh are missing and he screams in agony. Quick scene but graphic, shocking, and unexpected.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Men begin to vomit blood and get radiation burns on their faces, blood patches also soak through their white uniforms as their skin ruptures. One&#39;s face is completely covered in blood from high radiation exposure and presumed dead.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Multiple men and women are seen vomiting, on stretchers, with radiation burns and wounds in a crowded building, there&#39;s crying and panic.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A man is seen with bad radiation burns to the face and dazed.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Several men are seen with radiation burns to their face and body that worsen through the episode. By the end the burns are severely graphic as their skin dies and turns pale, with many bleeding area&#39;s or lesions, purple skin and black lips/eyes. No hair. The bed sheets are yellow.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A cow is shot off camera but seen dead. Multiple domestic animals, mainly dogs are shot and killed (on and off camera) wounds can be seen, one is seen suffering. Off camera shots and whimpers are heard. A group of puppies and their mother are heard killed off camera. A flatbed full of dog carcasses is lowered into a grave where cement is dropped.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A helicopter hits a crane cable and crashes. This is seen from a distance.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "PROFANITY",
+      "title": "Profanity",
+      "severitySummary": {
+       "text": "Mild"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 100
+       },
+       {
+        "text": "Mild",
+        "votes": 633
+       },
+       {
+        "text": "Moderate",
+        "votes": 473
+       },
+       {
+        "text": "Severe",
+        "votes": 138
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Fuck and shit are used frequently alongside lesser profanity.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "ALCOHOL",
+      "title": "Alcohol, Drugs & Smoking",
+      "severitySummary": {
+       "text": "Mild"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 60
+       },
+       {
+        "text": "Mild",
+        "votes": 808
+       },
+       {
+        "text": "Moderate",
+        "votes": 263
+       },
+       {
+        "text": "Severe",
+        "votes": 77
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Alcohol and tobacco use.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "FRIGHTENING",
+      "title": "Frightening & Intense Scenes",
+      "severitySummary": {
+       "text": "Severe"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 24
+       },
+       {
+        "text": "Mild",
+        "votes": 105
+       },
+       {
+        "text": "Moderate",
+        "votes": 408
+       },
+       {
+        "text": "Severe",
+        "votes": 930
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Scenes depicting radiation exposure and its aftermath are intense.",
+        "isSpoiler": false
+       },
+       {
+        "text": "The entire series pulls no punches in its portrayal of how devastating the Chernobyl disaster was, and as such, it has an incredibly grim, oppressive and terrifying atmosphere that arguably surpasses many horror movies.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Rated R for Violence, sexual references, strong language, some drug content, and disturbing content.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Rated R for intense and realistic depiction of nuclear disaster including related gruesome images, language, and some graphic nudity.",
+        "isSpoiler": false
+       }
+      ]
+     }
+    ],
+    "contentRatingData": {
+     "categorySummaries": [
+      {
+       "id": "nudity",
+       "title": "Sex & Nudity",
+       "severitySummaryText": "Mild"
+      },
+      {
+       "id": "violence",
+       "title": "Violence & Gore",
+       "severitySummaryText": "Moderate"
+      },
+      {
+       "id": "profanity",
+       "title": "Profanity",
+       "severitySummaryText": "Mild"
+      },
+      {
+       "id": "alcohol",
+       "title": "Alcohol, Drugs & Smoking",
+       "severitySummaryText": "Mild"
+      },
+      {
+       "id": "frightening",
+       "title": "Frightening & Intense Scenes",
+       "severitySummaryText": "Severe"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

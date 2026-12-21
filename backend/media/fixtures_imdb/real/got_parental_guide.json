@@ -1,0 +1,247 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "categories": [
+     {
+      "id": "NUDITY",
+      "title": "Sex & Nudity",
+      "severitySummary": {
+       "text": "Severe"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 690
+       },
+       {
+        "text": "Mild",
+        "votes": 268
+       },
+       {
+        "text": "Moderate",
+        "votes": 504
+       },
+       {
+        "text": "Severe",
+        "votes": 10650
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Full frontal and partial nudity (female and male). Graphic simulated sex, incest, orgies, and sexual violence depicted in multiple episodes. Brothel scenes with prostitution.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "VIOLENCE",
+      "title": "Violence & Gore",
+      "severitySummary": {
+       "text": "Severe"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 143
+       },
+       {
+        "text": "Mild",
+        "votes": 77
+       },
+       {
+        "text": "Moderate",
+        "votes": 261
+       },
+       {
+        "text": "Severe",
+        "votes": 5224
+       }
+      ],
+      "spoilerItemsCount": 3,
+      "items": [
+       {
+        "text": "Severe graphic Sexual Violence against females &amp; depicted female minors.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Extreme violence throughtout the entire series. There is lots of blood, organs and brain matters.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Some episodes have scenes of children getting killed in a brutal way.",
+        "isSpoiler": false
+       },
+       {
+        "text": "If you have a weak stomach, please don&#39;t watch it.",
+        "isSpoiler": false
+       },
+       {
+        "text": "One episode features a scene of a pregnant woman getting killed.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A person skins a dead body&#39;s face. We see the skin pulling off from the face. Very gruesome.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A character is captured and gets tortured by a character a couple of times, there is an extremely gruesome and violent scene of the torturer playing with the victims little finger&#39;s nail with a knife and then ripping it of slowly with his on hands. One of the most, if not, the most extreme scene in the show.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Season 3 is quite possible the most brutal one. It has one of the most gruesomely violent sequences in the history of television, complete with scenes that are extremely brutal and over-the-top.",
+        "isSpoiler": false
+       },
+       {
+        "text": "There are a significant amount of execution scenes by beheading, most of the scenes are bloody and the mutilation is shown.",
+        "isSpoiler": false
+       },
+       {
+        "text": "All seasons besides 7 (which is still graphic) are insanely violent and brutal.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "PROFANITY",
+      "title": "Profanity",
+      "severitySummary": {
+       "text": "Severe"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 144
+       },
+       {
+        "text": "Mild",
+        "votes": 132
+       },
+       {
+        "text": "Moderate",
+        "votes": 588
+       },
+       {
+        "text": "Severe",
+        "votes": 4383
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Fuck, shit, cock, cunt, bitch, and bastard are used.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "ALCOHOL",
+      "title": "Alcohol, Drugs & Smoking",
+      "severitySummary": {
+       "text": "Moderate"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 192
+       },
+       {
+        "text": "Mild",
+        "votes": 1207
+       },
+       {
+        "text": "Moderate",
+        "votes": 2220
+       },
+       {
+        "text": "Severe",
+        "votes": 2282
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "&quot;Nightshade&quot; is used as a sleeping drug and agent of euthanasia.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Wine, ale and beer drinking; people are shown drunk.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Some of the characters are alcoholics who drink wine and beer like water. Water is rarely drunk. Worth to mention that this is quite normal, considering the middle age setting.",
+        "isSpoiler": false
+       },
+       {
+        "text": "&quot;Milk of the Poppy&quot; is used as a painkiller.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "FRIGHTENING",
+      "title": "Frightening & Intense Scenes",
+      "severitySummary": {
+       "text": "Severe"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 146
+       },
+       {
+        "text": "Mild",
+        "votes": 163
+       },
+       {
+        "text": "Moderate",
+        "votes": 569
+       },
+       {
+        "text": "Severe",
+        "votes": 4001
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "Intense trigger/content of extreme Sexual Violence &amp; Sexual Exploitation of females including Sexual Victimization of depicted female minors.",
+        "isSpoiler": false
+       }
+      ]
+     }
+    ],
+    "contentRatingData": {
+     "categorySummaries": [
+      {
+       "id": "nudity",
+       "title": "Sex & Nudity",
+       "severitySummaryText": "Severe"
+      },
+      {
+       "id": "violence",
+       "title": "Violence & Gore",
+       "severitySummaryText": "Severe"
+      },
+      {
+       "id": "profanity",
+       "title": "Profanity",
+       "severitySummaryText": "Severe"
+      },
+      {
+       "id": "alcohol",
+       "title": "Alcohol, Drugs & Smoking",
+       "severitySummaryText": "Moderate"
+      },
+      {
+       "id": "frightening",
+       "title": "Frightening & Intense Scenes",
+       "severitySummaryText": "Severe"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

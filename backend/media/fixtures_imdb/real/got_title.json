@@ -1,0 +1,843 @@
+{
+ "props": {
+  "pageProps": {
+   "aboveTheFoldData": {
+    "titleText": {
+     "text": "Game of Thrones"
+    },
+    "originalTitleText": {
+     "text": "Game of Thrones"
+    },
+    "titleType": {
+     "id": "tvSeries"
+    },
+    "releaseYear": {
+     "year": 2011,
+     "endYear": 2019
+    },
+    "certificate": {
+     "rating": "TV-MA"
+    },
+    "ratingsSummary": {
+     "aggregateRating": 9.2,
+     "voteCount": 2692007
+    },
+    "runtime": {
+     "seconds": 3600
+    },
+    "plot": {
+     "plotText": {
+      "plainText": "Nine noble families vie for control of Westeros and the Iron Throne, while an ancient threat beyond The Wall begins to stir."
+     }
+    },
+    "primaryImage": {
+     "url": "https://m.media-amazon.com/images/M/MV5BNGYxOGJkMjItZjVkZC00OGEzLWExNjktOTZmNGZhZmRlMTk2XkEyXkFqcGc@._V1_.jpg"
+    },
+    "genres": {
+     "genres": [
+      {
+       "text": "Drama"
+      },
+      {
+       "text": "Fantasy"
+      }
+     ]
+    },
+    "interests": {
+     "edges": [
+      {
+       "node": {
+        "id": "in0000015",
+        "primaryText": {
+         "text": "Adventure Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000095",
+        "primaryText": {
+         "text": "Dark Fantasy"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000077",
+        "primaryText": {
+         "text": "Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000096",
+        "primaryText": {
+         "text": "Fantasy Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000100",
+        "primaryText": {
+         "text": "Sword & Sorcery"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000098",
+        "primaryText": {
+         "text": "Fantasy"
+        }
+       }
+      }
+     ]
+    },
+    "principalCreditsV2": [
+     {
+      "grouping": {
+       "text": "Creators"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm1125275",
+         "nameText": {
+          "text": "David Benioff"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm1888967",
+         "nameText": {
+          "text": "D.B. Weiss"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm4018833",
+         "nameText": {
+          "text": "David J. Peterson"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "grouping": {
+       "text": "Stars"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm3592338",
+         "nameText": {
+          "text": "Emilia Clarke"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0227759",
+         "nameText": {
+          "text": "Peter Dinklage"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm3229685",
+         "nameText": {
+          "text": "Kit Harington"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "mainColumnData": {
+    "spokenLanguages": {
+     "spokenLanguages": [
+      {
+       "text": "English"
+      }
+     ]
+    },
+    "countriesDetails": {
+     "countries": [
+      {
+       "text": "United States"
+      },
+      {
+       "text": "United Kingdom"
+      }
+     ]
+    },
+    "technicalSpecifications": {
+     "aspectRatios": {
+      "items": [
+       {
+        "aspectRatio": "1.78 : 1"
+       }
+      ]
+     }
+    },
+    "relatedInterests": {
+     "edges": [
+      {
+       "node": {
+        "id": "in0000015",
+        "primaryText": {
+         "text": "Adventure Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000095",
+        "primaryText": {
+         "text": "Dark Fantasy"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000077",
+        "primaryText": {
+         "text": "Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000096",
+        "primaryText": {
+         "text": "Fantasy Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000100",
+        "primaryText": {
+         "text": "Sword & Sorcery"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000098",
+        "primaryText": {
+         "text": "Fantasy"
+        }
+       }
+      }
+     ]
+    },
+    "principalCredits": [
+     {
+      "category": {
+       "text": "Creators"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm1125275",
+         "nameText": {
+          "text": "David Benioff"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm1888967",
+         "nameText": {
+          "text": "D.B. Weiss"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "category": {
+       "text": "Stars"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm3592338",
+         "nameText": {
+          "text": "Emilia Clarke"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0227759",
+         "nameText": {
+          "text": "Peter Dinklage"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm3229685",
+         "nameText": {
+          "text": "Kit Harington"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0372176",
+         "nameText": {
+          "text": "Lena Headey"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "castV2": [
+     {
+      "credits": [
+       {
+        "name": {
+         "id": "nm3592338",
+         "nameText": {
+          "text": "Emilia Clarke"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Daenerys Targaryen"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0227759",
+         "nameText": {
+          "text": "Peter Dinklage"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Tyrion Lannister"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm3229685",
+         "nameText": {
+          "text": "Kit Harington"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Jon Snow"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0372176",
+         "nameText": {
+          "text": "Lena Headey"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Cersei Lannister"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm3849842",
+         "nameText": {
+          "text": "Sophie Turner"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Sansa Stark"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm3586035",
+         "nameText": {
+          "text": "Maisie Williams"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Arya Stark"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0182666",
+         "nameText": {
+          "text": "Nikolaj Coster-Waldau"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Jaime Lannister"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0322513",
+         "nameText": {
+          "text": "Iain Glen"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Jorah Mormont"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm4263213",
+         "nameText": {
+          "text": "John Bradley"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Samwell Tarly"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0654295",
+         "nameText": {
+          "text": "Alfie Allen"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Theon Greyjoy"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0384152",
+         "nameText": {
+          "text": "Conleth Hill"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Lord Varys"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0192377",
+         "nameText": {
+          "text": "Liam Cunningham"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Davos Seaworth"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm3729225",
+         "nameText": {
+          "text": "Gwendoline Christie"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Brienne of Tarth"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0318821",
+         "nameText": {
+          "text": "Aidan Gillen"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Petyr 'Littlefinger' Baelish"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm3652842",
+         "nameText": {
+          "text": "Isaac Hempstead Wright"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Bran Stark"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0564920",
+         "nameText": {
+          "text": "Rory McCann"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Sandor 'The Hound' Clegane"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm2812026",
+         "nameText": {
+          "text": "Nathalie Emmanuel"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Missandei"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0283492",
+         "nameText": {
+          "text": "Jerome Flynn"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Bronn"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "episodes": {
+     "seasons": [
+      {
+       "number": 1
+      },
+      {
+       "number": 2
+      },
+      {
+       "number": 3
+      },
+      {
+       "number": 4
+      },
+      {
+       "number": 5
+      },
+      {
+       "number": 6
+      },
+      {
+       "number": 7
+      },
+      {
+       "number": 8
+      }
+     ],
+     "displayableSeasons": {
+      "edges": [
+       {
+        "node": {
+         "season": "1"
+        }
+       },
+       {
+        "node": {
+         "season": "2"
+        }
+       },
+       {
+        "node": {
+         "season": "3"
+        }
+       },
+       {
+        "node": {
+         "season": "4"
+        }
+       },
+       {
+        "node": {
+         "season": "5"
+        }
+       },
+       {
+        "node": {
+         "season": "6"
+        }
+       },
+       {
+        "node": {
+         "season": "7"
+        }
+       },
+       {
+        "node": {
+         "season": "8"
+        }
+       }
+      ]
+     },
+     "episodes": {
+      "total": 74
+     },
+     "totalEpisodes": {
+      "total": 74
+     }
+    }
+   }
+  }
+ }
+}

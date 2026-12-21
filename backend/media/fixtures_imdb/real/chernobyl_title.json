@@ -1,0 +1,788 @@
+{
+ "props": {
+  "pageProps": {
+   "aboveTheFoldData": {
+    "titleText": {
+     "text": "Chernobyl"
+    },
+    "originalTitleText": {
+     "text": "Chernobyl"
+    },
+    "titleType": {
+     "id": "tvMiniSeries"
+    },
+    "releaseYear": {
+     "year": 2019,
+     "endYear": 2019
+    },
+    "certificate": {
+     "rating": "TV-MA"
+    },
+    "ratingsSummary": {
+     "aggregateRating": 9.3,
+     "voteCount": 1080871
+    },
+    "runtime": {
+     "seconds": 3600
+    },
+    "plot": {
+     "plotText": {
+      "plainText": "In April 1986, the city of Chernobyl in the Soviet Union suffers one of the worst nuclear disasters in the history of mankind. Consequently, many heroes put their lives on the line in the following days, weeks and months."
+     }
+    },
+    "primaryImage": {
+     "url": "https://m.media-amazon.com/images/M/MV5BNzU0OTI4YTQtNGQ1ZS00ZjA4LTg3MTMtZjkyZWNjN2RiZDJmXkEyXkFqcGc@._V1_.jpg"
+    },
+    "genres": {
+     "genres": [
+      {
+       "text": "Drama"
+      },
+      {
+       "text": "History"
+      },
+      {
+       "text": "Thriller"
+      }
+     ]
+    },
+    "interests": {
+     "edges": [
+      {
+       "node": {
+        "id": "in0000005",
+        "primaryText": {
+         "text": "Disaster"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000075",
+        "primaryText": {
+         "text": "Docudrama"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000077",
+        "primaryText": {
+         "text": "Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000079",
+        "primaryText": {
+         "text": "Historical Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000086",
+        "primaryText": {
+         "text": "Psychological Drama"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000076",
+        "primaryText": {
+         "text": "Drama"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000080",
+        "primaryText": {
+         "text": "History"
+        }
+       }
+      }
+     ]
+    },
+    "principalCreditsV2": [
+     {
+      "grouping": {
+       "text": "Creator"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0563301",
+         "nameText": {
+          "text": "Craig Mazin"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "grouping": {
+       "text": "Stars"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0364813",
+         "nameText": {
+          "text": "Jared Harris"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm2976580",
+         "nameText": {
+          "text": "Jessie Buckley"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0001745",
+         "nameText": {
+          "text": "Stellan Skarsgård"
+         }
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "mainColumnData": {
+    "spokenLanguages": {
+     "spokenLanguages": [
+      {
+       "text": "English"
+      },
+      {
+       "text": "Russian"
+      },
+      {
+       "text": "Ukrainian"
+      }
+     ]
+    },
+    "countriesDetails": {
+     "countries": [
+      {
+       "text": "United States"
+      },
+      {
+       "text": "United Kingdom"
+      }
+     ]
+    },
+    "technicalSpecifications": {
+     "aspectRatios": {
+      "items": [
+       {
+        "aspectRatio": "2.00 : 1"
+       }
+      ]
+     }
+    },
+    "relatedInterests": {
+     "edges": [
+      {
+       "node": {
+        "id": "in0000005",
+        "primaryText": {
+         "text": "Disaster"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000075",
+        "primaryText": {
+         "text": "Docudrama"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000077",
+        "primaryText": {
+         "text": "Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000079",
+        "primaryText": {
+         "text": "Historical Epic"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000086",
+        "primaryText": {
+         "text": "Psychological Drama"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000076",
+        "primaryText": {
+         "text": "Drama"
+        }
+       }
+      },
+      {
+       "node": {
+        "id": "in0000080",
+        "primaryText": {
+         "text": "History"
+        }
+       }
+      }
+     ]
+    },
+    "principalCredits": [
+     {
+      "category": {
+       "text": "Creator"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm0563301",
+         "nameText": {
+          "text": "Craig Mazin"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "category": {
+       "text": "Stars"
+      },
+      "credits": [
+       {
+        "name": {
+         "id": "nm2976580",
+         "nameText": {
+          "text": "Jessie Buckley"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0364813",
+         "nameText": {
+          "text": "Jared Harris"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm0001745",
+         "nameText": {
+          "text": "Stellan Skarsgård"
+         }
+        }
+       },
+       {
+        "name": {
+         "id": "nm1835523",
+         "nameText": {
+          "text": "Adam Nagaitis"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "castV2": [
+     {
+      "credits": [
+       {
+        "name": {
+         "id": "nm0364813",
+         "nameText": {
+          "text": "Jared Harris"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Valery Legasov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm2976580",
+         "nameText": {
+          "text": "Jessie Buckley"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Lyudmilla Ignatenko"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0001745",
+         "nameText": {
+          "text": "Stellan Skarsgård"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Boris Shcherbina"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0001833",
+         "nameText": {
+          "text": "Emily Watson"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Ulana Khomyuk"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm1835523",
+         "nameText": {
+          "text": "Adam Nagaitis"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Vasily Ignatenko"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0873744",
+         "nameText": {
+          "text": "Sam Troughton"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Alexandr Akimov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0728795",
+         "nameText": {
+          "text": "Paul Ritter"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Anatoly Dyatlov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm3016166",
+         "nameText": {
+          "text": "Robert Emms"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Leonid Toptunov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm2523072",
+         "nameText": {
+          "text": "Michael Socha"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Mikhail"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm10676111",
+         "nameText": {
+          "text": "Jan Ricica"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Oksana's Kid"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0203801",
+         "nameText": {
+          "text": "Karl Davies"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Viktor Proskuryakov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm3130076",
+         "nameText": {
+          "text": "Laura Elphinstone"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Oksana"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0712628",
+         "nameText": {
+          "text": "Adrian Rawlins"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Nikolai Fomin"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0642126",
+         "nameText": {
+          "text": "Con O'Neill"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Viktor Bryukhanov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0929977",
+         "nameText": {
+          "text": "Alan Williams"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "KGB Chairman Charkov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm7077073",
+         "nameText": {
+          "text": "Douggie McMeekin"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Yuvchenko"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm1021138",
+         "nameText": {
+          "text": "Baltasar Breki"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Ananenko"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "name": {
+         "id": "nm0803397",
+         "nameText": {
+          "text": "Jamie Sives"
+         }
+        },
+        "creditedRoles": {
+         "edges": [
+          {
+           "node": {
+            "characters": {
+             "edges": [
+              {
+               "node": {
+                "name": "Sitnikov"
+               }
+              }
+             ]
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ],
+    "episodes": {
+     "seasons": [
+      {
+       "number": 1
+      }
+     ],
+     "displayableSeasons": {
+      "edges": [
+       {
+        "node": {
+         "season": "1"
+        }
+       }
+      ]
+     },
+     "episodes": {
+      "total": 5
+     },
+     "totalEpisodes": {
+      "total": 5
+     }
+    }
+   }
+  }
+ }
+}

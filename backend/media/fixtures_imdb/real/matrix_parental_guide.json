@@ -1,0 +1,275 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "categories": [
+     {
+      "id": "NUDITY",
+      "title": "Sex & Nudity",
+      "severitySummary": {
+       "text": "Mild"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 538
+       },
+       {
+        "text": "Mild",
+        "votes": 566
+       },
+       {
+        "text": "Moderate",
+        "votes": 61
+       },
+       {
+        "text": "Severe",
+        "votes": 43
+       }
+      ],
+      "spoilerItemsCount": 2,
+      "items": [
+       {
+        "text": "Just two kissing scenes.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Club scene with scandily clothed women and men.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Neo is seen naked for a few minutes. No nudity is shown.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Mouse is briefly seen looking at a magazine of a scantly clad women. He is called away and closes the magazine immediately (played for comedy)",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "VIOLENCE",
+      "title": "Violence & Gore",
+      "severitySummary": {
+       "text": "Moderate"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 18
+       },
+       {
+        "text": "Mild",
+        "votes": 108
+       },
+       {
+        "text": "Moderate",
+        "votes": 413
+       },
+       {
+        "text": "Severe",
+        "votes": 74
+       }
+      ],
+      "spoilerItemsCount": 8,
+      "items": [
+       {
+        "text": "The violence is mostly bloodless with shootouts and stylized martial arts combat that result in little to no blood.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Lots of killings with machine guns, resulting in numerous bodies and little blood.",
+        "isSpoiler": false
+       },
+       {
+        "text": "There are gunshot wounds on the chests and on the backs of a few people.",
+        "isSpoiler": false
+       },
+       {
+        "text": "There are numerous martial arts fights with lots of punching and hitting. A few more intense scenes have closeups of people being punched with blood around their mouths.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Some people get their bodies slammed against walls. Not very brutal.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Trinity throws a knife into a man&#39;s forehead during an action scene, some blood is shown if you pause in the exact moment where he collapses",
+        "isSpoiler": false
+       },
+       {
+        "text": "An agent is shot at an extremely close range; we don&#39;t see the impact in detail but there is a brief red mist.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A man is shot by a lot of bullets. You briefly see the the impact.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Neo shoots a few people at a security gate.",
+        "isSpoiler": false
+       },
+       {
+        "text": "A couple of people are killed with a laser gun, we don&#39;t see much detail.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "PROFANITY",
+      "title": "Profanity",
+      "severitySummary": {
+       "text": "Moderate"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 48
+       },
+       {
+        "text": "Mild",
+        "votes": 292
+       },
+       {
+        "text": "Moderate",
+        "votes": 303
+       },
+       {
+        "text": "Severe",
+        "votes": 37
+       }
+      ],
+      "spoilerItemsCount": 0,
+      "items": [
+       {
+        "text": "A couple uses of shit and hell.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Some crude humor.",
+        "isSpoiler": false
+       },
+       {
+        "text": "One use of the middle finger in Neo&#39;s interrogation.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Neo says shitshitshit in the beginning when he is late for work.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Neo says shit throughout the movie.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Funny enough, NO F-word despite the fact that this is rated R.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Usage of &quot;shit&quot; throughout the entire movie. Although not in the movie&#39;s dialogue, the songs in the end credits contain &quot;fuck&quot;.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "ALCOHOL",
+      "title": "Alcohol, Drugs & Smoking",
+      "severitySummary": {
+       "text": "Mild"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 76
+       },
+       {
+        "text": "Mild",
+        "votes": 411
+       },
+       {
+        "text": "Moderate",
+        "votes": 32
+       },
+       {
+        "text": "Severe",
+        "votes": 8
+       }
+      ],
+      "spoilerItemsCount": 4,
+      "items": [
+       {
+        "text": "Mescaline is mentioned once.",
+        "isSpoiler": false
+       },
+       {
+        "text": "Some brief drinking of wine and homemade spirits and a few instances of smoking cigarettes and cigars.",
+        "isSpoiler": false
+       }
+      ]
+     },
+     {
+      "id": "FRIGHTENING",
+      "title": "Frightening & Intense Scenes",
+      "severitySummary": {
+       "text": "Moderate"
+      },
+      "severityBreakdown": [
+       {
+        "text": "None",
+        "votes": 15
+       },
+       {
+        "text": "Mild",
+        "votes": 136
+       },
+       {
+        "text": "Moderate",
+        "votes": 317
+       },
+       {
+        "text": "Severe",
+        "votes": 78
+       }
+      ],
+      "spoilerItemsCount": 6,
+      "items": [
+       {
+        "text": "Typical kung-fu action movie violence but with some horror elements and futuristic machine-like creatures.",
+        "isSpoiler": false
+       }
+      ]
+     }
+    ],
+    "contentRatingData": {
+     "categorySummaries": [
+      {
+       "id": "nudity",
+       "title": "Sex & Nudity",
+       "severitySummaryText": "Mild"
+      },
+      {
+       "id": "violence",
+       "title": "Violence & Gore",
+       "severitySummaryText": "Moderate"
+      },
+      {
+       "id": "profanity",
+       "title": "Profanity",
+       "severitySummaryText": "Moderate"
+      },
+      {
+       "id": "alcohol",
+       "title": "Alcohol, Drugs & Smoking",
+       "severitySummaryText": "Mild"
+      },
+      {
+       "id": "frightening",
+       "title": "Frightening & Intense Scenes",
+       "severitySummaryText": "Moderate"
+      }
+     ]
+    }
+   }
+  }
+ }
+}

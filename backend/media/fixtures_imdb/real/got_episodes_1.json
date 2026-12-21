@@ -1,0 +1,221 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      },
+      {
+       "value": "3"
+      },
+      {
+       "value": "4"
+      },
+      {
+       "value": "5"
+      },
+      {
+       "value": "6"
+      },
+      {
+       "value": "7"
+      },
+      {
+       "value": "8"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "1",
+        "episode": "0",
+        "id": "tt31321401",
+        "titleText": "Game of Thrones: Unaired Original Pilot",
+        "releaseDate": null,
+        "voteCount": 0
+       },
+       {
+        "season": "1",
+        "episode": "1",
+        "id": "tt1480055",
+        "titleText": "Winter Is Coming",
+        "releaseDate": {
+         "month": 4,
+         "day": 17,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.9,
+        "voteCount": 84028
+       },
+       {
+        "season": "1",
+        "episode": "2",
+        "id": "tt1668746",
+        "titleText": "The Kingsroad",
+        "releaseDate": {
+         "month": 4,
+         "day": 24,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 63745
+       },
+       {
+        "season": "1",
+        "episode": "3",
+        "id": "tt1829962",
+        "titleText": "Lord Snow",
+        "releaseDate": {
+         "month": 5,
+         "day": 1,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.5,
+        "voteCount": 60427
+       },
+       {
+        "season": "1",
+        "episode": "4",
+        "id": "tt1829963",
+        "titleText": "Cripples, Bastards, and Broken Things",
+        "releaseDate": {
+         "month": 5,
+         "day": 8,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 57671
+       },
+       {
+        "season": "1",
+        "episode": "5",
+        "id": "tt1829964",
+        "titleText": "The Wolf and the Lion",
+        "releaseDate": {
+         "month": 5,
+         "day": 15,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9,
+        "voteCount": 60660
+       },
+       {
+        "season": "1",
+        "episode": "6",
+        "id": "tt1837862",
+        "titleText": "A Golden Crown",
+        "releaseDate": {
+         "month": 5,
+         "day": 22,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.1,
+        "voteCount": 59584
+       },
+       {
+        "season": "1",
+        "episode": "7",
+        "id": "tt1837863",
+        "titleText": "You Win or You Die",
+        "releaseDate": {
+         "month": 5,
+         "day": 29,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.2,
+        "voteCount": 60383
+       },
+       {
+        "season": "1",
+        "episode": "8",
+        "id": "tt1837864",
+        "titleText": "The Pointy End",
+        "releaseDate": {
+         "month": 6,
+         "day": 5,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.9,
+        "voteCount": 56436
+       },
+       {
+        "season": "1",
+        "episode": "9",
+        "id": "tt1851398",
+        "titleText": "Baelor",
+        "releaseDate": {
+         "month": 6,
+         "day": 12,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.6,
+        "voteCount": 82489
+       },
+       {
+        "season": "1",
+        "episode": "10",
+        "id": "tt1851397",
+        "titleText": "Fire and Blood",
+        "releaseDate": {
+         "month": 6,
+         "day": 19,
+         "year": 2011,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.4,
+        "voteCount": 69398
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        },
+        {
+         "number": 2
+        },
+        {
+         "number": 3
+        },
+        {
+         "number": 4
+        },
+        {
+         "number": 5
+        },
+        {
+         "number": 6
+        },
+        {
+         "number": 7
+        },
+        {
+         "number": 8
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}

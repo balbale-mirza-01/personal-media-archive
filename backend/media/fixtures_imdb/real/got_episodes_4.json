@@ -1,0 +1,213 @@
+{
+ "props": {
+  "pageProps": {
+   "contentData": {
+    "section": {
+     "seasons": [
+      {
+       "value": "1"
+      },
+      {
+       "value": "2"
+      },
+      {
+       "value": "3"
+      },
+      {
+       "value": "4"
+      },
+      {
+       "value": "5"
+      },
+      {
+       "value": "6"
+      },
+      {
+       "value": "7"
+      },
+      {
+       "value": "8"
+      }
+     ],
+     "episodes": {
+      "hasNextPage": false,
+      "items": [
+       {
+        "season": "4",
+        "episode": "1",
+        "id": "tt2816136",
+        "titleText": "Two Swords",
+        "releaseDate": {
+         "month": 4,
+         "day": 6,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9,
+        "voteCount": 56894
+       },
+       {
+        "season": "4",
+        "episode": "2",
+        "id": "tt2832378",
+        "titleText": "The Lion and the Rose",
+        "releaseDate": {
+         "month": 4,
+         "day": 13,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.7,
+        "voteCount": 92629
+       },
+       {
+        "season": "4",
+        "episode": "3",
+        "id": "tt2972426",
+        "titleText": "Breaker of Chains",
+        "releaseDate": {
+         "month": 4,
+         "day": 20,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.8,
+        "voteCount": 50266
+       },
+       {
+        "season": "4",
+        "episode": "4",
+        "id": "tt2972428",
+        "titleText": "Oathkeeper",
+        "releaseDate": {
+         "month": 4,
+         "day": 27,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.7,
+        "voteCount": 48499
+       },
+       {
+        "season": "4",
+        "episode": "5",
+        "id": "tt3060856",
+        "titleText": "First of His Name",
+        "releaseDate": {
+         "month": 5,
+         "day": 4,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 8.6,
+        "voteCount": 47848
+       },
+       {
+        "season": "4",
+        "episode": "6",
+        "id": "tt3060910",
+        "titleText": "The Laws of Gods and Men",
+        "releaseDate": {
+         "month": 5,
+         "day": 11,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.7,
+        "voteCount": 95895
+       },
+       {
+        "season": "4",
+        "episode": "7",
+        "id": "tt3060876",
+        "titleText": "Mockingbird",
+        "releaseDate": {
+         "month": 5,
+         "day": 18,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.1,
+        "voteCount": 52735
+       },
+       {
+        "season": "4",
+        "episode": "8",
+        "id": "tt3060782",
+        "titleText": "The Mountain and the Viper",
+        "releaseDate": {
+         "month": 6,
+         "day": 1,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.7,
+        "voteCount": 92968
+       },
+       {
+        "season": "4",
+        "episode": "9",
+        "id": "tt3060858",
+        "titleText": "The Watchers on the Wall",
+        "releaseDate": {
+         "month": 6,
+         "day": 8,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.6,
+        "voteCount": 85575
+       },
+       {
+        "season": "4",
+        "episode": "10",
+        "id": "tt3060860",
+        "titleText": "The Children",
+        "releaseDate": {
+         "month": 6,
+         "day": 15,
+         "year": 2014,
+         "__typename": "ReleaseDate"
+        },
+        "aggregateRating": 9.7,
+        "voteCount": 84299
+       }
+      ]
+     }
+    },
+    "data": {
+     "title": {
+      "episodes": {
+       "seasons": [
+        {
+         "number": 1
+        },
+        {
+         "number": 2
+        },
+        {
+         "number": 3
+        },
+        {
+         "number": 4
+        },
+        {
+         "number": 5
+        },
+        {
+         "number": 6
+        },
+        {
+         "number": 7
+        },
+        {
+         "number": 8
+        }
+       ]
+      }
+     }
+    }
+   }
+  }
+ }
+}
