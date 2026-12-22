@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
-  Upload,
   RefreshCw,
   HardDrive,
   Plus,
@@ -29,7 +28,6 @@ export default function Settings() {
     snapshotMeta,
     syncLocalFromBackend,
     clearOfflineCopy,
-    importData,
     addHardDrive,
     updateHardDrive,
     deleteHardDrive,
@@ -38,7 +36,6 @@ export default function Settings() {
     deleteTag,
   } = useStore();
   const { ro } = useReadOnly();
-  const fileRef = useRef(null);
   const [msg, setMsg] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [editingHd, setEditingHd] = useState(null); // 'new' or hd object
@@ -112,23 +109,6 @@ export default function Settings() {
       `media-archive-${new Date().toISOString().slice(0, 10)}.csv`,
     );
     flash("Catalog exported as CSV.");
-  };
-
-  const onImport = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const data = JSON.parse(reader.result);
-        importData(data);
-        flash("Catalog imported successfully.");
-      } catch {
-        flash("Import failed: invalid JSON file.", "error");
-      }
-    };
-    reader.readAsText(file);
-    e.target.value = "";
   };
 
   const download = (blob, name) => {
@@ -263,10 +243,10 @@ export default function Settings() {
           <Database className="h-5 w-5 text-teal-500" /> Backup & Export
         </h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
-          Export your full catalog or import a previous backup. Exports work
+          Export your full catalog as a backup or a spreadsheet. Exports work
           offline too.
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button
             onClick={exportJSON}
             className="flex items-start gap-3 rounded-lg border border-border p-4 hover:border-teal-400 hover:bg-teal-50/30 dark:hover:bg-teal-500/5 transition-colors text-left"
@@ -291,26 +271,6 @@ export default function Settings() {
               </p>
             </div>
           </button>
-          <button
-            onClick={() => fileRef.current?.click()}
-            className="flex items-start gap-3 rounded-lg border border-border p-4 hover:border-teal-400 hover:bg-teal-50/30 dark:hover:bg-teal-500/5 transition-colors text-left"
-            {...ro}
-          >
-            <Upload className="h-5 w-5 text-teal-500 mt-0.5" />
-            <div>
-              <p className="font-medium text-foreground text-sm">Import JSON</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Restore from a backup file
-              </p>
-            </div>
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json"
-            onChange={onImport}
-            className="hidden"
-          />
         </div>
       </section>
 

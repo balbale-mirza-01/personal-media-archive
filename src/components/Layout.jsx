@@ -6,7 +6,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { OfflineBanner } from "./OfflineBanner";
 import { getDemoUser, clearDemoUser } from "@/lib/demoAuth";
 import { useStore } from "@/lib/StoreContext";
-import { getToken, setToken } from "@/api/client";
+import { setToken } from "@/api/client";
 import { cn } from "@/lib/utils";
 
 const titles = {
@@ -29,7 +29,7 @@ export function Layout() {
 
   const handleLogout = () => {
     clearDemoUser();
-    setToken(null); // drop DRF token so the store returns to local mode
+    setToken(null); // drop DRF token so the store opens the offline copy
     navigate("/login");
   };
 

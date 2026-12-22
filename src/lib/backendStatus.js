@@ -1,7 +1,6 @@
 // Lightweight backend health check used by the Login page and Layout banner.
-// The store operates in "api" mode only when a DRF token exists AND the
-// backend answers /api/health/. Otherwise it stays on the local (localStorage)
-// demo store, which keeps the prototype usable without Django running.
+// The store runs in "api" mode when it can read the backend. Otherwise it shows
+// the read-only offline copy kept in IndexedDB.
 
 import { API_BASE } from "@/api/client";
 

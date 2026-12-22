@@ -40,9 +40,13 @@ from .selectors import recompute_season, recompute_series
 
 log = logging.getLogger(__name__)
 
-# Real IMDb interest ids look like in0000001. Older versions of this app
-# invented ids such as in4821937; those may be replaced by a real one.
-INVENTED_GENRE_ID = re.compile(r"^in[1-9]\d{6}$")
+# Real IMDb interest ids are small numbers such as in0000162. Older versions of
+# this app invented others (in4821937, in0456789), which are not real.
+REAL_GENRE_ID = re.compile(r"^in000\d{4}$")
+
+
+def is_invented_genre_id(imdb_genre_id):
+    return bool(imdb_genre_id) and not REAL_GENRE_ID.match(imdb_genre_id)
 
 
 def _split_name(name):
@@ -151,7 +155,7 @@ def _resolve_genre(entry):
         genre = Genre.objects.filter(name__iexact=name).order_by("pk").first()
         if genre and imdb_gid and (
                 not genre.imdb_genre_id
-                or INVENTED_GENRE_ID.match(genre.imdb_genre_id)):
+                or is_invented_genre_id(genre.imdb_genre_id)):
             genre.imdb_genre_id = imdb_gid
             genre.save(update_fields=["imdb_genre_id", "updated_at"])
     if genre is None:

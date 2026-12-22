@@ -56,18 +56,18 @@ class Command(BaseCommand):
             obj, _ = Person.objects.get_or_create(imdb_person_id=imdb_person_id, defaults=kw)
             return obj
 
-        g_action = _genre(imdb_genre_id="in1000001", name="Action")
-        _genre(imdb_genre_id="in1000002", name="Sci-Fi")
-        _genre(imdb_genre_id="in1000003", name="Drama")
-        g_thriller = _genre(imdb_genre_id="in1000004", name="Thriller")
-        _genre(imdb_genre_id="in1000005", name="Superhero", genre_type="sub", parent_genre=g_action)
-        _genre(imdb_genre_id="in1000006", name="Space Opera", genre_type="sub", parent_genre=Genre.objects.get(name="Sci-Fi"))
+        g_action = _genre(name="Action")
+        _genre(name="Sci-Fi")
+        _genre(name="Drama")
+        _genre(name="Thriller")
+        _genre(name="Superhero", genre_type="sub", parent_genre=g_action)
+        _genre(name="Space Opera", genre_type="sub", parent_genre=Genre.objects.get(name="Sci-Fi"))
         t_4k = _tag(name="4K Master", color="teal")
         _tag(name="Family Night", color="emerald")
 
         nolan = _person(imdb_person_id="nm0634240", first_name="Christopher", last_name="Nolan", roles=["director", "writer"])
         mcconaughey = _person(imdb_person_id="nm0198896", first_name="Matthew", last_name="McConaughey", roles=["actor"])
-        glover = _person(imdb_person_id="nm0000423", first_name="Danny", last_name="Glover", roles=["actor"])
+        _person(imdb_person_id="nm0000423", first_name="Danny", last_name="Glover", roles=["actor"])
 
         inter, _ = MediaItem.objects.get_or_create(
             imdb_id="tt0816692", title_en="Interstellar", year=2014, mpa_rating="PG-13",

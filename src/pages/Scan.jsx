@@ -16,9 +16,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
-import { parseFilename, uid } from "@/lib/store";
+import { uid } from "@/lib/store";
 import { scanApi } from "@/api/endpoints";
-import { getToken } from "@/api/client";
 import { cn } from "@/lib/utils";
 import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 
@@ -135,48 +134,8 @@ function rowToMatch(r) {
   };
 }
 
-// Local (offline) matcher used when no backend token is present. It cannot
-// look titles up against IMDb offline, so verified IDs pass through and
-// everything else lands in "needs_review" for a manual IMDb id.
-function localMatchRow(line) {
-  const parsed = parseFilename(line.split("/").pop());
-  const idMatch = line.match(/\b(tt\d{7,10})\b/i);
-  if (idMatch) {
-    return {
-      id: uid("mrow"),
-      query: line,
-      parsed_title: line.trim(),
-      year: null,
-      kind: "imdb_id",
-      files: [],
-      status: "verified_id",
-      confirmed: true,
-      confidence: 1,
-      chosen_id: idMatch[1],
-      candidates: [
-        { imdb_id: idMatch[1], title: idMatch[1], year: null, type: "movie" },
-      ],
-      manual_id: "",
-    };
-  }
-  return {
-    id: uid("mrow"),
-    query: line,
-    parsed_title: parsed.title,
-    year: parsed.year,
-    kind: parsed.isSeries ? "episode" : "title",
-    files: [],
-    status: "needs_review",
-    confirmed: false,
-    confidence: 0,
-    chosen_id: "",
-    candidates: [],
-    manual_id: "",
-  };
-}
-
 export default function Scan() {
-  const { db, mode, readOnly, refresh, addMedia } = useStore();
+  const { db, readOnly, refresh } = useStore();
   const fileInputRef = useRef(null);
 
   // ----- US4: folder scanner state -----
@@ -278,42 +237,24 @@ export default function Scan() {
     setRows([]);
     setSummary(null);
     try {
-      if (getToken() && mode !== "local") {
-        const data = await scanApi.bulkMatch(lines);
-        const mapped = (data.rows || []).map((r) => ({
-          ...rowToMatch(r),
-          files: lines.includes(r.query)
-            ? scannedFiles.filter((f) => (f.relPath || f.name) === r.query)
-            : [],
-        }));
-        setRows(mapped);
-        setSummary(data.summary || null);
-        if (data.summary?.blocked)
-          markBlocked(
-            "IMDb blocked the title lookup. Add a fresh token (IMDb connection) before importing.",
-          );
-        appendLog(
-          `Batch match: ${mapped.length} row(s) — ` +
-            `${data.summary?.auto_matched ?? 0} auto, ${data.summary?.verified_id ?? 0} verified, ` +
-            `${data.summary?.needs_review ?? 0} review, ${data.summary?.no_match ?? 0} unmatched.`,
+      const data = await scanApi.bulkMatch(lines);
+      const mapped = (data.rows || []).map((r) => ({
+        ...rowToMatch(r),
+        files: lines.includes(r.query)
+          ? scannedFiles.filter((f) => (f.relPath || f.name) === r.query)
+          : [],
+      }));
+      setRows(mapped);
+      setSummary(data.summary || null);
+      if (data.summary?.blocked)
+        markBlocked(
+          "IMDb blocked the title lookup. Add a fresh token (IMDb connection) before importing.",
         );
-      } else {
-        // Offline/local mode: no IMDb lookup available, so rows are parsed
-        // locally and mostly flagged for manual review.
-        await new Promise((res) => setTimeout(res, 400));
-        const mapped = lines.map(localMatchRow);
-        setRows(mapped);
-        setSummary({
-          total: mapped.length,
-          auto_matched: mapped.filter((r) => r.status === "auto_matched")
-            .length,
-          verified_id: mapped.filter((r) => r.status === "verified_id").length,
-          needs_review: mapped.filter((r) => r.status === "needs_review")
-            .length,
-          no_match: mapped.filter((r) => r.status === "no_match").length,
-        });
-        appendLog(`Local batch match over ${mapped.length} line(s).`);
-      }
+      appendLog(
+        `Batch match: ${mapped.length} row(s) — ` +
+          `${data.summary?.auto_matched ?? 0} auto, ${data.summary?.verified_id ?? 0} verified, ` +
+          `${data.summary?.needs_review ?? 0} review, ${data.summary?.no_match ?? 0} unmatched.`,
+      );
     } catch (err) {
       setMatchError(err.message || "Batch matching failed.");
       appendLog(`Batch match failed: ${err.message}`);
@@ -382,92 +323,73 @@ export default function Scan() {
         `IMDb is asked slowly, about 3 seconds per title, so this takes ` +
         `about ${Math.max(1, Math.ceil((confirmedRows.length * 3) / 60))} minute(s).`,
     );
-    // In API mode only the rows that were really imported leave the table.
+    // Only the rows that were really imported leave the table.
     let importedIds = null;
     try {
-      if (getToken() && mode !== "local") {
-        const selections = confirmedRows.map((r) => {
-          const kind =
-            r.kind === "episode"
+      const selections = confirmedRows.map((r) => {
+        const kind =
+          r.kind === "episode"
+            ? "series"
+            : r.candidates.find((c) => c.imdb_id === r.chosen_id)?.type ===
+                "series"
               ? "series"
-              : r.candidates.find((c) => c.imdb_id === r.chosen_id)?.type ===
-                  "series"
-                ? "series"
-                : "movie";
-          const files = (r.files || []).map((f) => ({
-            file_path: f.relPath || f.name,
-            file_name: f.name,
-            file_size_bytes: f.size,
-          }));
-          const sel = {
-            imdb_id: r.chosen_id,
-            kind,
-            title_guess: r.parsed_title || undefined,
-            year: r.year || undefined,
-          };
-          // Only a line that names an episode (S01E02) creates one. A series
-          // without it just gets the empty seasons IMDb lists.
-          const epNums = r.query.match(/S(\d{1,2})E(\d{1,3})/i);
-          if (kind === "series" && epNums) {
-            const season = parseInt(epNums[1], 10);
-            const episode = parseInt(epNums[2], 10);
-            sel.seasons = [{ season, episodes: [{ episode, files }] }];
-          } else {
-            sel.files = files;
-          }
-          return sel;
-        });
-        const data = await scanApi.ingest(selections);
-        const results = data.results || [];
-        const ok = results.filter((x) => x.status === "ok").length;
-        const failed = results.filter((x) => x.status !== "ok");
-        importedIds = new Set(
-          results.filter((x) => x.status === "ok").map((x) => x.imdb_id),
-        );
-        failed.forEach((f) =>
-          appendLog(
-            f.status === "skipped"
-              ? `Skipped ${f.imdb_id}: IMDb blocked an earlier title, so this one was not tried.`
-              : `Import error ${f.imdb_id}${f.error_code ? ` (${f.error_code})` : ""}: ${f.error}`,
-          ),
-        );
-        results.forEach((r) =>
-          (r.warnings || []).forEach((w) =>
-            appendLog(`Warning ${r.imdb_id}: ${w}`),
-          ),
-        );
-        appendLog(`Import done: ${ok}/${results.length} succeeded.`);
-        if (data.blocked)
-          markBlocked(
-            "IMDb blocked the request. Add a fresh token, then import the remaining rows again.",
-          );
-        notify(
-          ok === results.length ? "ok" : "err",
-          ok === results.length
-            ? `Successfully imported ${ok} item(s) into the catalog.`
-            : data.blocked
-              ? `Imported ${ok} item(s). IMDb blocked the rest: add a fresh token, then import them again.`
-              : `Imported ${ok} item(s); ${failed.length} failed (see activity log).`,
-        );
-        await refresh();
-      } else {
-        // Local demo import: create catalog entries through the store.
-        for (const r of confirmedRows) {
-          const cand =
-            r.candidates.find((c) => c.imdb_id === r.chosen_id) || {};
-          await addMediaLocal({
-            imdb_id: r.chosen_id,
-            title: cand.title || r.parsed_title || r.chosen_id,
-            year: cand.year || r.year,
-            type: cand.type || "movie",
-            source_query: r.query,
-          });
+              : "movie";
+        const files = (r.files || []).map((f) => ({
+          file_path: f.relPath || f.name,
+          file_name: f.name,
+          file_size_bytes: f.size,
+        }));
+        const sel = {
+          imdb_id: r.chosen_id,
+          kind,
+          title_guess: r.parsed_title || undefined,
+          year: r.year || undefined,
+        };
+        // Only a line that names an episode (S01E02) creates one. A series
+        // without it just gets the empty seasons IMDb lists.
+        const epNums = r.query.match(/S(\d{1,2})E(\d{1,3})/i);
+        if (kind === "series" && epNums) {
+          const season = parseInt(epNums[1], 10);
+          const episode = parseInt(epNums[2], 10);
+          sel.seasons = [{ season, episodes: [{ episode, files }] }];
+        } else {
+          sel.files = files;
         }
-        notify(
-          "ok",
-          `Added ${confirmedRows.length} item(s) to the local catalog.`,
+        return sel;
+      });
+      const data = await scanApi.ingest(selections);
+      const results = data.results || [];
+      const ok = results.filter((x) => x.status === "ok").length;
+      const failed = results.filter((x) => x.status !== "ok");
+      importedIds = new Set(
+        results.filter((x) => x.status === "ok").map((x) => x.imdb_id),
+      );
+      failed.forEach((f) =>
+        appendLog(
+          f.status === "skipped"
+            ? `Skipped ${f.imdb_id}: IMDb blocked an earlier title, so this one was not tried.`
+            : `Import error ${f.imdb_id}${f.error_code ? ` (${f.error_code})` : ""}: ${f.error}`,
+        ),
+      );
+      results.forEach((r) =>
+        (r.warnings || []).forEach((w) =>
+          appendLog(`Warning ${r.imdb_id}: ${w}`),
+        ),
+      );
+      appendLog(`Import done: ${ok}/${results.length} succeeded.`);
+      if (data.blocked)
+        markBlocked(
+          "IMDb blocked the request. Add a fresh token, then import the remaining rows again.",
         );
-      }
+      notify(
+        ok === results.length ? "ok" : "err",
+        ok === results.length
+          ? `Successfully imported ${ok} item(s) into the catalog.`
+          : data.blocked
+            ? `Imported ${ok} item(s). IMDb blocked the rest: add a fresh token, then import them again.`
+            : `Imported ${ok} item(s); ${failed.length} failed (see activity log).`,
+      );
+      await refresh();
       setRows((rs) =>
         rs.filter(
           (r) =>
@@ -482,41 +404,6 @@ export default function Scan() {
     } finally {
       setImporting(false);
     }
-  }
-
-  // Minimal local-mode add (mirrors what MediaFormModal expects).
-  async function addMediaLocal(m) {
-    await addMedia({
-      title_original: m.title,
-      title_english: m.title,
-      imdb_id: m.imdb_id,
-      type: m.type,
-      release_year: m.year,
-      end_year: null,
-      imdb_rating: null,
-      imdb_votes: 0,
-      personal_rating: 0,
-      runtime: null,
-      languages: [],
-      countries: [],
-      mpa_rating: "",
-      parents_guide_notes: {},
-      parental_notes: "",
-      watch_status: "unwatched",
-      notes: `Imported via bulk match from "${m.source_query}"`,
-      genre_ids: [],
-      cast: [],
-      crew: [],
-      files: (m.files || []).map((f) => ({
-        id: uid("f"),
-        hard_drive_id: "",
-        file_path: f.file_path,
-        file_size: f.file_size_bytes || 0,
-        is_multi_part: false,
-        part_number: 1,
-      })),
-    });
-    appendLog(`Added "${m.title}" (${m.imdb_id}) to catalog.`);
   }
 
   const driveOptions = db.hardDrives || [];
@@ -630,7 +517,6 @@ export default function Scan() {
               type="file"
               accept=".mkv,.mp4,video/*"
               webkitdirectory=""
-              directory=""
               multiple
               className="hidden"
               onChange={onPickFolder}

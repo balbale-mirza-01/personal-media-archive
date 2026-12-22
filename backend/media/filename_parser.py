@@ -106,7 +106,6 @@ def parse_filename(file_name: str) -> dict:
             year_idx = i
             break
 
-    meta_tokens = tokens[year_idx + 1:] if year_idx is not None else tokens[len(tokens):]
     title_tokens = tokens[:year_idx] if year_idx is not None else tokens
 
     # If no year found, cut title at the first metadata token.
@@ -115,7 +114,7 @@ def parse_filename(file_name: str) -> dict:
             low = t.lower().replace("-", "").replace(".", "")
             if (low in _QUALITY_MAP or low.replace("-", "") in _SOURCE_SET
                     or re.fullmatch(r"\d{3,4}p", t.lower())):
-                title_tokens, meta_tokens = title_tokens[:i], title_tokens[i:]
+                title_tokens = title_tokens[:i]
                 break
 
     # --- Quality / Source / Codec / Audio ------------------------------------
