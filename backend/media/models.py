@@ -32,6 +32,7 @@ class Genre(TimestampedModel):
     # Optional: unique when present, NULL when unknown.
     imdb_genre_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
     name = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
     genre_type = models.CharField(max_length=10, choices=GENRE_TYPE_CHOICES, default="main")
     parent_genre = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="subgenres"

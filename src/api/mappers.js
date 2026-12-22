@@ -259,6 +259,7 @@ export function genreToApi(g) {
   return {
     imdb_genre_id: g.imdb_genre_id || null,
     name: g.name || "",
+    description: g.description || "",
     genre_type: g.genre_type || "main",
     parent_genre_id: g.parent_genre_id ? Number(g.parent_genre_id) : null,
   };

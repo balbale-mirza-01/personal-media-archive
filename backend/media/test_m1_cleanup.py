@@ -31,3 +31,19 @@ class ClearFakeGenreIdsTests(TestCase):
         self.assertEqual(self.ids(), {"Action": "in0000001", "Random": None,
                                       "Hashed": None, "None yet": None})
         self.assertIn("No invented genre ids", self.run_command("--apply"))
+
+
+class GenreDescriptionTests(TestCase):
+    def test_description_is_saved_and_can_be_changed_and_cleared(self):
+        from django.contrib.auth.models import User
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_authenticate(User.objects.create_user("tester"))
+        created = client.post("/api/genres/", {"name": "Noir", "description": "Dark crime"},
+                              format="json")
+        self.assertEqual(created.status_code, 201, created.content)
+        url = f"/api/genres/{created.json()['id']}/"
+        for text in ("Shadows and crime", ""):
+            client.patch(url, {"description": text}, format="json")
+            self.assertEqual(client.get(url).json()["description"], text)

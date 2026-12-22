@@ -57,7 +57,7 @@ class GenreSerializer(serializers.ModelSerializer):
     class Meta:
         model = Genre
         fields = [
-            "id", "imdb_genre_id", "name", "genre_type",
+            "id", "imdb_genre_id", "name", "description", "genre_type",
             "parent_genre_id", "created_at", "updated_at",
         ]
 
