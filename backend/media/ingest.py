@@ -22,6 +22,7 @@ import os
 import re
 
 from django.db import transaction
+from django.utils import timezone
 
 from .imdb import adapter
 from .imdb_client import get_title_details
@@ -110,11 +111,11 @@ def _link_drive(file_path):
 
 
 def _add_credits(item, details):
-    """Write director/creator/actor Credit rows (+ character names) and keep
+    """Write director/creator/writer/actor Credit rows (+ character names) and keep
     Person.roles in sync. Idempotent: existing rows are updated, not duplicated."""
     order = 0
     for role_key, role in (("directors", "director"), ("creators", "creator"),
-                           ("stars", "actor")):
+                           ("writers", "writer"), ("stars", "actor")):
         for p in details.get(role_key) or []:
             person = _get_person(p.get("nm"), p.get("name"), extra=p)
             if not person:
@@ -197,6 +198,14 @@ def _parents_guide_notes(details):
     return notes
 
 
+def _imdb_genre_lists(details):
+    return {
+        "genres": [g["name"] for g in details.get("genres") or []
+                   if g.get("genre_type") != "sub" and g.get("name")],
+        "interests": list(details.get("interests") or []),
+    }
+
+
 def _apply_details(item, details):
     """Copy verified IMDb metadata onto the item without clobbering user edits.
 
@@ -235,6 +244,11 @@ def _apply_details(item, details):
                 if v and not merged.get(k):
                     merged[k] = v
             fields["parents_guide_notes"] = merged
+
+    imdb_genres = _imdb_genre_lists(details)
+    if imdb_genres["genres"] or imdb_genres["interests"]:
+        fields["imdb_genres"] = imdb_genres
+    fields["details_fetched_at"] = timezone.now()
 
     for key, value in fields.items():
         setattr(item, key, value)

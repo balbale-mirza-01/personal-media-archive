@@ -67,7 +67,7 @@ export default function Persons() {
     setForm(emptyForm());
   };
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     const payload = {
       ...form,
@@ -82,9 +82,16 @@ export default function Persons() {
               .filter(Boolean)
           : form.roles,
     };
-    if (editing === "new") addPerson(payload);
-    else updatePerson(editing, payload);
-    close();
+    try {
+      if (editing === "new") await addPerson(payload);
+      else await updatePerson(editing, payload);
+      close();
+    } catch (err) {
+      const fields = Object.entries(err.payload || {})
+        .map(([k, v]) => `${k}: ${[].concat(v).join(" ")}`)
+        .join("\n");
+      alert(`Person not saved.\n${fields || err.message}`);
+    }
   };
 
   const remove = (p) => {
@@ -159,9 +166,9 @@ export default function Persons() {
                   </div>
                 </div>
               </div>
-              {p.nationality && (
+              {(p.nationality || p.birth_date) && (
                 <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                  {p.nationality} · {p.birth_date}
+                  {[p.nationality, p.birth_date].filter(Boolean).join(" · ")}
                 </p>
               )}
               {p.biography && (
@@ -272,6 +279,16 @@ export default function Persons() {
                   value={form.birth_date}
                   onChange={(e) =>
                     setForm({ ...form, birth_date: e.target.value })
+                  }
+                  className="input"
+                />
+              </Field>
+              <Field label="Death Date">
+                <input
+                  type="date"
+                  value={form.death_date}
+                  onChange={(e) =>
+                    setForm({ ...form, death_date: e.target.value })
                   }
                   className="input"
                 />

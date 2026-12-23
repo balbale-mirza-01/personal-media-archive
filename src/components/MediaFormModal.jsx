@@ -50,6 +50,9 @@ function emptyMedia() {
   };
 }
 
+const nextNumber = (list, key) =>
+  Math.max(0, ...list.map((x) => Number(x[key]) || 0)) + 1;
+
 export function MediaFormModal({ media, onClose }) {
   const { db, addMedia, updateMedia } = useStore();
   const [form, setForm] = useState(() => {
@@ -150,10 +153,10 @@ export function MediaFormModal({ media, onClose }) {
         ...p.seasons,
         {
           id: uid("s"),
-          number: p.seasons.length + 1,
-          title: `Season ${p.seasons.length + 1}`,
+          season_number: nextNumber(p.seasons, "season_number"),
+          title: `Season ${nextNumber(p.seasons, "season_number")}`,
           imdb_id: "",
-          release_year: "",
+          year: "",
           episodes: [],
         },
       ],
@@ -170,14 +173,14 @@ export function MediaFormModal({ media, onClose }) {
       ...p,
       seasons: p.seasons.map((s) => {
         if (s.id !== sid) return s;
-        const n = (s.episodes || []).length + 1;
+        const n = nextNumber(s.episodes || [], "episode_number");
         return {
           ...s,
           episodes: [
             ...s.episodes,
             {
               id: uid("e"),
-              number: n,
+              episode_number: n,
               title: `Episode ${n}`,
               imdb_id: "",
               imdb_rating: "",
@@ -214,6 +217,19 @@ export function MediaFormModal({ media, onClose }) {
 
   const submit = (e) => {
     e.preventDefault();
+    // Two entries with one number would overwrite each other on save.
+    const repeated = (list, key) =>
+      new Set(list.map((x) => x[key])).size !== list.length;
+    if (
+      form.type === "series" &&
+      (repeated(form.seasons, "season_number") ||
+        form.seasons.some((s) =>
+          repeated(s.episodes || [], "episode_number"),
+        ))
+    ) {
+      alert("Each season number, and each episode number in a season, must be different.");
+      return;
+    }
     const num = (v) => (v === "" || v == null ? null : Number(v));
     const payload = {
       ...form,
@@ -373,6 +389,7 @@ export function MediaFormModal({ media, onClose }) {
                   type="number"
                   min="0"
                   max="10"
+                  step="0.1"
                   value={form.personal_rating}
                   onChange={(e) => set("personal_rating", e.target.value)}
                   className="input"
@@ -574,12 +591,18 @@ export function MediaFormModal({ media, onClose }) {
                       </option>
                     ))}
                   </select>
-                  <input
-                    value={c.role}
-                    onChange={(e) => updateCrew(i, { role: e.target.value })}
-                    placeholder="Role"
+                  <select
+                    value={c.role_type || "director"}
+                    onChange={(e) =>
+                      updateCrew(i, { role_type: e.target.value })
+                    }
+                    aria-label="Crew role"
                     className="input flex-1"
-                  />
+                  >
+                    <option value="director">Director</option>
+                    <option value="creator">Creator</option>
+                    <option value="writer">Writer</option>
+                  </select>
                   <button
                     type="button"
                     onClick={() => removeCrew(i)}
@@ -690,10 +713,10 @@ export function MediaFormModal({ media, onClose }) {
                       <Field label="Season #">
                         <input
                           type="number"
-                          value={s.number}
+                          value={s.season_number}
                           onChange={(e) =>
                             updateSeason(s.id, {
-                              number: Number(e.target.value),
+                              season_number: Number(e.target.value),
                             })
                           }
                           className="input w-20"
@@ -711,9 +734,9 @@ export function MediaFormModal({ media, onClose }) {
                       <Field label="Year">
                         <input
                           type="number"
-                          value={s.release_year}
+                          value={s.year ?? ""}
                           onChange={(e) =>
-                            updateSeason(s.id, { release_year: e.target.value })
+                            updateSeason(s.id, { year: e.target.value })
                           }
                           className="input w-24"
                         />
@@ -732,10 +755,10 @@ export function MediaFormModal({ media, onClose }) {
                           <Field label="Ep #">
                             <input
                               type="number"
-                              value={ep.number}
+                              value={ep.episode_number}
                               onChange={(e) =>
                                 updateEpisode(s.id, ep.id, {
-                                  number: Number(e.target.value),
+                                  episode_number: Number(e.target.value),
                                 })
                               }
                               className="input w-16"
@@ -756,7 +779,7 @@ export function MediaFormModal({ media, onClose }) {
                             <input
                               type="number"
                               step="0.1"
-                              value={ep.imdb_rating}
+                              value={ep.imdb_rating ?? ""}
                               onChange={(e) =>
                                 updateEpisode(s.id, ep.id, {
                                   imdb_rating: e.target.value,
@@ -768,7 +791,7 @@ export function MediaFormModal({ media, onClose }) {
                           <Field label="Runtime">
                             <input
                               type="number"
-                              value={ep.runtime}
+                              value={ep.runtime ?? ""}
                               onChange={(e) =>
                                 updateEpisode(s.id, ep.id, {
                                   runtime: e.target.value,

@@ -159,7 +159,7 @@ export default function Settings() {
   const [editingTag, setEditingTag] = useState(null); // 'new' or tag object
   const [tagForm, setTagForm] = useState({ name: "" });
 
-  const submitTag = (e) => {
+  const submitTag = async (e) => {
     e.preventDefault();
     const name = tagForm.name.trim().toLowerCase().replace(/\s+/g, "-");
     if (!name) return;
@@ -168,13 +168,19 @@ export default function Settings() {
         flash(`Tag "#${name}" already exists.`, "error");
         return;
       }
-      addTag({ name });
-      flash(`Tag "#${name}" created.`);
-    } else {
-      updateTag(editingTag.id, { name });
-      flash(`Tag renamed to "#${name}".`);
     }
-    setEditingTag(null);
+    try {
+      if (editingTag === "new") {
+        await addTag({ name });
+        flash(`Tag "#${name}" created.`);
+      } else {
+        await updateTag(editingTag.id, { name });
+        flash(`Tag renamed to "#${name}".`);
+      }
+      setEditingTag(null);
+    } catch (err) {
+      flash(`Tag not saved: ${err.message}`, "error");
+    }
   };
 
   const removeTag = (t) => {

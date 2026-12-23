@@ -4,6 +4,7 @@ Mirrors the frontend entity shapes so the Phase-7 adapter can map fields
 almost 1:1. IDs are exposed as string `id` in the API for frontend parity.
 """
 from django.db import models
+from django.db.models import Q
 
 
 class TimestampedModel(models.Model):
@@ -14,6 +15,52 @@ class TimestampedModel(models.Model):
         abstract = True
 
 
+def keep_scanned_files(collector, field, sub_objs, using):
+    """on_delete for MediaFile.media_item.
+
+    A file found by a drive scan (it belongs to a folder) is still on the disk
+    after its title is deleted, so its row is kept and only unlinked. A file
+    typed in by hand is deleted with the title, as before.
+    """
+    files = list(sub_objs)
+    scanned = [f for f in files if f.folder_id is not None]
+    manual = [f for f in files if f.folder_id is None]
+    if scanned:
+        collector.add_field_update(field, None, scanned)
+    if manual:
+        models.CASCADE(collector, field, manual, using)
+
+
+def drop_unlinked_files(collector, field, sub_objs, using):
+    """on_delete for MediaFile.hard_drive.
+
+    Files of a title stay (without a drive). Files that belong to no title
+    would be unreachable, so they go with the drive.
+    """
+    files = list(sub_objs)
+    linked = [f for f in files if f.media_item_id is not None]
+    unlinked = [f for f in files if f.media_item_id is None]
+    if linked:
+        collector.add_field_update(field, None, linked)
+    if unlinked:
+        models.CASCADE(collector, field, unlinked, using)
+
+
+def unlink_folder(collector, field, sub_objs, using):
+    """on_delete for MediaFolder.media_item: the folder needs linking again."""
+    folders = list(sub_objs)
+    if not folders:
+        return
+    collector.add_field_update(field, None, folders)
+    state = field.model._meta.get_field("state")
+    matched = [f for f in folders if f.imdb_id]
+    new = [f for f in folders if not f.imdb_id]
+    if matched:
+        collector.add_field_update(state, "matched", matched)
+    if new:
+        collector.add_field_update(state, "new", new)
+
+
 class HardDrive(TimestampedModel):
     label = models.CharField(max_length=50, unique=True)  # HDD1, LAPTOP
     name = models.CharField(max_length=200, blank=True)
@@ -21,6 +68,22 @@ class HardDrive(TimestampedModel):
     is_connected = models.BooleanField(default=False)
     total_size_gb = models.FloatField(null=True, blank=True)
     free_size_gb = models.FloatField(null=True, blank=True)
+    # Filled when the drive is registered. The serial identifies the volume
+    # even when Windows gives it another letter.
+    volume_serial = models.CharField(max_length=64, blank=True)
+    volume_label = models.CharField(max_length=100, blank=True)
+    # Folder on the volume that holds "Movies" and "Series" ("" = its root).
+    library_root = models.CharField(max_length=500, blank=True)
+    last_scan_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["volume_serial", "library_root"],
+                condition=~Q(volume_serial=""),
+                name="media_drive_unique_volume_root",
+            )
+        ]
 
     def __str__(self):
         return self.label
@@ -60,6 +123,9 @@ class Person(TimestampedModel):
     roles = models.JSONField(default=list, blank=True)  # ["director", "actor", ...]
     bio = models.TextField(blank=True)
     profile_image_url = models.URLField(max_length=500, blank=True)
+    birth_date = models.DateField(null=True, blank=True)
+    death_date = models.DateField(null=True, blank=True)
+    nationality = models.CharField(max_length=100, blank=True)
 
     @property
     def full_name(self):
@@ -113,6 +179,11 @@ class MediaItem(TimestampedModel):
     personal_rating = models.FloatField(null=True, blank=True)
     # Series only: how many episodes IMDb lists, loaded locally or not.
     episodes_total = models.IntegerField(null=True, blank=True)
+    # IMDb's own lists, in IMDb's order (the genres relation has no order):
+    # {"genres": [name, ...], "interests": [name, ...]}
+    imdb_genres = models.JSONField(default=dict, blank=True)
+    # When details were last fetched from IMDb (NULL: never or unknown).
+    details_fetched_at = models.DateTimeField(null=True, blank=True)
 
     # Watchlist context
     watch_status = models.CharField(
@@ -138,6 +209,7 @@ class Credit(TimestampedModel):
     CREDIT_ROLE_CHOICES = [
         ("director", "Director"),
         ("creator", "Creator"),
+        ("writer", "Writer"),
         ("actor", "Actor"),
     ]
 
@@ -198,6 +270,44 @@ class Episode(TimestampedModel):
         ordering = ["episode_number"]
 
 
+class MediaFolder(TimestampedModel):
+    """One title folder under a drive's "Movies" or "Series" folder."""
+
+    KIND_CHOICES = [("movie", "Movie"), ("series", "Series")]
+    STATE_CHOICES = [
+        ("new", "New"),
+        ("matched", "Matched"),
+        ("review", "Needs review"),
+        ("not_found", "Not found"),
+        ("linked", "Linked"),
+        ("ignored", "Ignored"),
+    ]
+
+    drive = models.ForeignKey(HardDrive, on_delete=models.CASCADE, related_name="folders")
+    relative_path = models.CharField(max_length=1000)  # from the library root, "/"
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    parsed_title = models.CharField(max_length=300, blank=True)
+    parsed_year = models.IntegerField(null=True, blank=True)
+    state = models.CharField(max_length=10, choices=STATE_CHOICES, default="new")
+    candidates = models.JSONField(default=list, blank=True)
+    imdb_id = models.CharField(max_length=20, blank=True)
+    last_error = models.TextField(blank=True)
+    media_item = models.ForeignKey(
+        "MediaItem", null=True, blank=True, on_delete=unlink_folder, related_name="folders"
+    )
+    present = models.BooleanField(default=True)  # False: gone at the last scan
+
+    class Meta:
+        ordering = ["drive_id", "relative_path"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["drive", "relative_path"], name="media_folder_unique_path")
+        ]
+
+    def __str__(self):
+        return self.relative_path
+
+
 class MediaFile(TimestampedModel):
     VERSION_TAG_CHOICES = [
         ("theatrical", "Theatrical"),
@@ -207,9 +317,12 @@ class MediaFile(TimestampedModel):
         ("other", "Other"),
     ]
 
-    media_item = models.ForeignKey(MediaItem, on_delete=models.CASCADE, related_name="files")
+    # NULL: found on a drive but not linked to a title yet.
+    media_item = models.ForeignKey(
+        MediaItem, null=True, blank=True, on_delete=keep_scanned_files, related_name="files"
+    )
     hard_drive = models.ForeignKey(
-        HardDrive, null=True, blank=True, on_delete=models.SET_NULL, related_name="files"
+        HardDrive, null=True, blank=True, on_delete=drop_unlinked_files, related_name="files"
     )
     file_path = models.CharField(max_length=1000)
     file_name = models.CharField(max_length=300, blank=True)
@@ -225,9 +338,57 @@ class MediaFile(TimestampedModel):
     episode = models.ForeignKey(
         Episode, null=True, blank=True, on_delete=models.SET_NULL, related_name="files"
     )
+    # Set by the drive scanner. relative_path starts at the drive's library
+    # root; file_path is kept for records added other ways.
+    folder = models.ForeignKey(
+        MediaFolder, null=True, blank=True, on_delete=models.SET_NULL, related_name="files"
+    )
+    relative_path = models.CharField(max_length=1000, blank=True)
+    season_number = models.PositiveIntegerField(null=True, blank=True)
+    episode_number = models.PositiveIntegerField(null=True, blank=True)
+    last_episode_number = models.PositiveIntegerField(null=True, blank=True)
+    missing_since = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["part_number", "file_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["hard_drive", "relative_path"],
+                condition=Q(hard_drive__isnull=False) & ~Q(relative_path=""),
+                name="media_file_unique_drive_path",
+            )
+        ]
 
     def __str__(self):
         return self.file_name or self.file_path
+
+
+class FileOperation(TimestampedModel):
+    """Journal of changes made on a disk, written before each change."""
+
+    KIND_CHOICES = [
+        ("rename", "Rename"), ("move", "Move"), ("mkdir", "Create folder"),
+        ("rmdir", "Remove empty folder"),
+    ]
+    STATUS_CHOICES = [
+        ("planned", "Planned"), ("done", "Done"), ("failed", "Failed"),
+        ("undone", "Undone"),
+    ]
+
+    batch_id = models.UUIDField(db_index=True)  # operations confirmed together
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    drive = models.ForeignKey(
+        HardDrive, null=True, blank=True, on_delete=models.SET_NULL, related_name="operations")
+    drive_label = models.CharField(max_length=50, blank=True)  # kept if the drive goes
+    folder = models.ForeignKey(
+        MediaFolder, null=True, blank=True, on_delete=models.SET_NULL, related_name="operations")
+    source = models.CharField(max_length=1000)
+    target = models.CharField(max_length=1000, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="planned")
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.kind} {self.source}"

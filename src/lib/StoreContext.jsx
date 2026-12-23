@@ -694,21 +694,17 @@ export function StoreProvider({ children }) {
     async (rows, mode = "create") => {
       assertWritable();
       const res = await bulkApi.import(rows, mode);
-      // Pull the affected items back from the server.
-      try {
-        const media = await mediaApi.list();
-        update((d) => ({ ...d, media: media.map(mediaFromApi) }));
-      } catch {
-        /* keep optimistic counts if refresh fails */
-      }
+      // Reload: an import can add titles, genres and tags.
+      setHydrateTick((x) => x + 1);
       return {
         created: res.created ?? 0,
         updated: res.updated ?? 0,
         skipped: res.skipped ?? 0,
         total: res.total ?? rows.length,
+        errors: res.errors ?? [],
       };
     },
-    [update],
+    [],
   );
 
   const value = {

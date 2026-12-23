@@ -187,7 +187,7 @@ function seasonToPayload(s) {
     season_number: s.season_number,
     imdb_id: s.imdb_id || "",
     title: s.title || "",
-    year: s.year ?? null,
+    year: numberOrNull(s.year),
     overview: s.overview || "",
     poster_url: s.poster_url || "",
     episodes: (s.episodes || []).map((e) => ({
@@ -195,15 +195,20 @@ function seasonToPayload(s) {
       imdb_id: e.imdb_id || "",
       title: e.title || "",
       air_date: e.air_date || null,
-      runtime_minutes: e.runtime ?? null,
+      runtime_minutes: numberOrNull(e.runtime),
       overview: e.overview || "",
       still_url: e.still_url || "",
-      imdb_rating: e.imdb_rating ?? null,
+      imdb_rating: numberOrNull(e.imdb_rating),
       imdb_votes: e.imdb_votes ?? null,
       personal_rating: e.personal_rating ?? null,
       watch_status: e.watch_status || "unwatched",
     })),
   };
+}
+
+// Form inputs give "" for an empty number.
+function numberOrNull(v) {
+  return v === "" || v == null ? null : Number(v);
 }
 
 // ---------- MediaFile ----------
@@ -227,6 +232,8 @@ function fileFromApi(f) {
 
 function fileToPayload(f) {
   return {
+    // A saved row has a numeric id; one just added in the form does not.
+    ...(/^\d+$/.test(String(f.id)) ? { id: Number(f.id) } : {}),
     file_path: f.file_path || "",
     file_name: f.file_name || "",
     file_size_bytes: f.file_size ?? null,
@@ -269,11 +276,25 @@ export function tagFromApi(t) {
   if (!t) return t;
   return { ...t, id: String(t.id) };
 }
-export const tagToApi = (t) => ({ name: t.name || "", color: t.color || "" });
+// An empty colour is left out: the server rejects it, and keeps its default
+// (or the stored colour) when the field is absent.
+export const tagToApi = (t) => ({
+  name: t.name || "",
+  ...(t.color ? { color: t.color } : {}),
+});
 
 export function personFromApi(p) {
   if (!p) return p;
-  return { ...p, id: String(p.id) };
+  // The API calls it "bio"; the screens call it "biography".
+  const { bio, ...rest } = p;
+  return {
+    ...rest,
+    id: String(p.id),
+    biography: bio || "",
+    birth_date: p.birth_date || "",
+    death_date: p.death_date || "",
+    nationality: p.nationality || "",
+  };
 }
 export function personToApi(p) {
   return {
@@ -282,7 +303,10 @@ export function personToApi(p) {
     last_name: p.last_name || "",
     original_name: p.original_name || "",
     roles: p.roles || [],
-    bio: p.bio || p.biography || "",
+    bio: p.biography ?? p.bio ?? "",
+    birth_date: p.birth_date || null,
+    death_date: p.death_date || null,
+    nationality: p.nationality || "",
     profile_image_url: p.profile_image_url || "",
   };
 }

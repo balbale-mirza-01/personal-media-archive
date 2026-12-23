@@ -30,6 +30,7 @@ export function ImportDialog({ onClose }) {
   const [mode, setMode] = useState("skip");
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const fileRef = useRef(null);
 
@@ -71,12 +72,25 @@ export function ImportDialog({ onClose }) {
     () => mapRowsToMedia(rows.slice(0, 5), mapping),
     [rows, mapping],
   );
-  const valid = !!mapping.title_english || !!mapping.imdb_id;
+  // mapping is {column header: field}
+  const valid = Object.values(mapping).some(
+    (f) => f === "title_english" || f === "imdb_id",
+  );
 
-  const doImport = () => {
+  const doImport = async () => {
     const media = mapRowsToMedia(rows, mapping);
-    const res = bulkImportMedia(media, mode);
-    setResult(res);
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await bulkImportMedia(media, mode));
+    } catch (err) {
+      const detail = err.payload?.rows
+        ? " Check the column mapping and the values."
+        : "";
+      setError(`Import failed: ${err.message}.${detail} Nothing was saved.`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -281,11 +295,21 @@ export function ImportDialog({ onClose }) {
                 <div className="rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-800/50 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
                   Import finished — {result.created} created, {result.updated}{" "}
                   updated, {result.skipped} skipped (of {result.total} rows).
+                  {result.errors.length > 0 && (
+                    <ul className="mt-2 text-rose-600 dark:text-rose-400">
+                      {result.errors.slice(0, 5).map((r) => (
+                        <li key={r.row}>
+                          Row {r.row + 1}: {r.error}
+                        </li>
+                      ))}
+                      <li>{result.errors.length} row(s) failed.</li>
+                    </ul>
+                  )}
                 </div>
               ) : (
                 <button
                   onClick={doImport}
-                  disabled={!valid}
+                  disabled={!valid || busy}
                   className={cn(
                     "inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium",
                     valid
@@ -293,7 +317,8 @@ export function ImportDialog({ onClose }) {
                       : "bg-slate-200 text-slate-400 dark:bg-slate-700/50 cursor-not-allowed",
                   )}
                 >
-                  <Upload className="h-4 w-4" /> Import {rows.length} rows
+                  <Upload className="h-4 w-4" />{" "}
+                  {busy ? "Importing…" : `Import ${rows.length} rows`}
                 </button>
               )}
             </section>
