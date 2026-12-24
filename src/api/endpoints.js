@@ -63,6 +63,15 @@ export const personApi = {
     unwrapList(await api.get(`/persons/${id}/filmography/`)),
 };
 
+export const queueApi = {
+  list: () => api.get("/match-queue/"),
+  step: (after, drive) => api.post("/match-queue/step/", { after, drive }),
+  match: (id, imdbId) =>
+    api.post(`/match-queue/${id}/match/`, { imdb_id: imdbId }),
+  ignore: (id) => api.post(`/match-queue/${id}/ignore/`),
+  reset: (id) => api.post(`/match-queue/${id}/reset/`),
+};
+
 export const driveApi = {
   list: () => listAll("/hard-drives/"),
   update: (id, p) => api.patch(`/hard-drives/${id}/`, p),

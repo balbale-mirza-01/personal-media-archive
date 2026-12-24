@@ -11,13 +11,13 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from . import drives, library_scan, volumes
+from . import drives, library_scan, match_queue, volumes
 from .bulk_match import bulk_match_lines
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
 from .models import (
-    Episode, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag,
+    Episode, Genre, HardDrive, MediaFile, MediaFolder, MediaItem, Person, Season, Tag,
 )
 from .permissions import IsLocalRequest
 from .scanner import scan_directory
@@ -136,6 +136,83 @@ class HardDriveViewSet(viewsets.ModelViewSet):
         """Check which drives are connected and return them all."""
         drives.refresh()
         return Response(self.get_serializer(HardDrive.objects.order_by("id"), many=True).data)
+
+
+def _queue_row(folder, known):
+    files = list(folder.files.all())
+    item = folder.media_item
+    return {
+        "id": folder.id,
+        "drive": str(folder.drive_id),
+        "drive_label": folder.drive.label,
+        "path": folder.relative_path,
+        "name": folder.relative_path.rsplit("/", 1)[-1],
+        "kind": folder.kind,
+        "title": folder.parsed_title,
+        "year": folder.parsed_year,
+        "state": folder.state,
+        "present": folder.present,
+        "imdb_id": folder.imdb_id,
+        "last_error": folder.last_error,
+        "linked_id": str(item.id) if item else "",
+        "linked_title": item.title_en if item else "",
+        "file_count": len(files),
+        "sample_file": min((f.file_name for f in files), key=str.casefold, default=""),
+        "candidates": [{**c, "in_library": c["imdb_id"] in known} for c in folder.candidates],
+    }
+
+
+class MatchQueueViewSet(viewsets.ViewSet):
+    """Scanned folders and their IMDb match. Uses the database and IMDb's
+    search only, never the disk."""
+
+    permission_classes = [IsAuthenticated]
+
+    def _rows(self, folders):
+        known = set(MediaItem.objects.values_list("imdb_id", flat=True))
+        folders = folders.select_related("drive", "media_item").prefetch_related("files")
+        return [_queue_row(f, known) for f in folders]
+
+    def _drive(self, value):
+        return int(value) if str(value or "").isdecimal() else None
+
+    def list(self, request):
+        waiting = match_queue.pending().values_list("pk", flat=True)
+        folders = self._rows(MediaFolder.objects.order_by("drive_id", "relative_path"))
+        waiting = set(waiting)
+        return Response({"folders": [{**f, "pending": f["id"] in waiting} for f in folders]})
+
+    @action(detail=False, methods=["post"])
+    def step(self, request):
+        """Match the next few folders: {"after": cursor, "drive": id or ""}."""
+        after = self._drive(request.data.get("after")) or 0
+        result = match_queue.step(after, self._drive(request.data.get("drive")))
+        rows = self._rows(MediaFolder.objects.filter(pk__in=result["done"]))
+        return Response({**result, "folders": [{**f, "pending": False} for f in rows]})
+
+    def _change(self, pk, change):
+        folder = MediaFolder.objects.filter(pk=self._drive(pk)).first()
+        if folder is None:
+            return Response({"detail": "That folder is gone."}, status=404)
+        try:
+            change(folder)
+        except match_queue.MatchError as exc:
+            return _bad_request(str(exc))
+        row = self._rows(MediaFolder.objects.filter(pk=folder.pk))[0]
+        waiting = match_queue.pending().filter(pk=folder.pk).exists()
+        return Response({**row, "pending": waiting})
+
+    @action(detail=True, methods=["post"])
+    def match(self, request, pk=None):
+        return self._change(pk, lambda f: match_queue.set_id(f, request.data.get("imdb_id")))
+
+    @action(detail=True, methods=["post"])
+    def ignore(self, request, pk=None):
+        return self._change(pk, match_queue.ignore)
+
+    @action(detail=True, methods=["post"])
+    def reset(self, request, pk=None):
+        return self._change(pk, match_queue.reset)
 
 
 class GenreViewSet(viewsets.ModelViewSet):

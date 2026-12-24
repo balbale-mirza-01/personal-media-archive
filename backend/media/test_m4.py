@@ -127,6 +127,14 @@ class ScanTests(TestCase):
         self.assertEqual(MediaFolder.objects.count(), 3)
         self.assertEqual(MediaFolder.objects.get(relative_path=FILM).imdb_id, "tt0133093")
 
+    def test_folder_renamed_with_an_id_is_matched_again(self):
+        self.call("add", paths=[SHOW])
+        MediaFolder.objects.update(state="not_found")
+        (self.root / SHOW).rename(self.root / "Series/Show tt0903747")
+        self.call("add", paths=["Series/Show tt0903747"])
+        folder = MediaFolder.objects.get()
+        self.assertEqual((folder.state, folder.imdb_id), ("new", "tt0903747"))
+
     def test_rescan_finds_new_and_missing(self):
         self.add_all()
         (self.root / SHOW / "S01" / "Show.S01E01.mkv").unlink()

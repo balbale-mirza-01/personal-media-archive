@@ -13,12 +13,14 @@ import { useReadOnly } from "@/lib/useReadOnly";
 import { formatFileSize } from "@/lib/store";
 import { DriveSetupDialog } from "@/components/DriveSetupDialog";
 import { DriveScan } from "@/components/DriveScan";
+import { MatchQueue } from "@/components/MatchQueue";
 import { Modal, Field } from "./Genres";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { id: "drives", label: "Drives" },
   { id: "scan", label: "Scan" },
+  { id: "queue", label: "Queue" },
 ];
 
 const action =
@@ -26,7 +28,8 @@ const action =
 
 export default function Library() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "scan" ? "scan" : "drives";
+  const wanted = params.get("tab");
+  const tab = TABS.some((t) => t.id === wanted) ? wanted : "drives";
   const setTab = (id) => setParams({ tab: id }, { replace: true });
   return (
     <div className="space-y-5">
@@ -46,7 +49,9 @@ export default function Library() {
           </button>
         ))}
       </div>
-      {tab === "drives" ? <Drives /> : <DriveScan />}
+      {tab === "drives" && <Drives />}
+      {tab === "scan" && <DriveScan />}
+      {tab === "queue" && <MatchQueue />}
     </div>
   );
 }
@@ -208,7 +213,7 @@ function Drives() {
                 `${gb(h.free_size_gb)} free of ${gb(h.total_size_gb)} · `}
               {titlesOn(h.id)} titles, {filesOn(h.id)} files
               {h.waiting_files > 0 &&
-                `, ${h.waiting_files} scanned files not matched yet`}
+                `, ${h.waiting_files} scanned files not linked to a title yet`}
             </p>
           </div>
         );

@@ -9,6 +9,7 @@ router.register("genres", views.GenreViewSet, basename="genre")
 router.register("tags", views.TagViewSet, basename="tag")
 router.register("persons", views.PersonViewSet, basename="person")
 router.register("hard-drives", views.HardDriveViewSet, basename="harddrive")
+router.register("match-queue", views.MatchQueueViewSet, basename="matchqueue")
 router.register("seasons", views.SeasonViewSet, basename="season")
 
 urlpatterns = [

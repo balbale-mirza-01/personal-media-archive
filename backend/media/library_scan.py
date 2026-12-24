@@ -446,6 +446,9 @@ def _folder_row(drive, group, adopted):
                 and not row.files.exclude(pk__in=moved_ids).exists()):
             for key, value in values.items():
                 setattr(row, key, value)
+            if imdb_id and not row.media_item_id and row.state != "ignored":
+                # The new name carries an id: match it exactly again.
+                row.imdb_id, row.state = imdb_id, "new"
             row.save()
             return row
     return MediaFolder.objects.create(drive=drive, imdb_id=imdb_id, **values)
