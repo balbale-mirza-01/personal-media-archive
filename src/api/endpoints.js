@@ -65,9 +65,15 @@ export const personApi = {
 
 export const driveApi = {
   list: () => listAll("/hard-drives/"),
-  create: (p) => api.post("/hard-drives/", p),
   update: (id, p) => api.patch(`/hard-drives/${id}/`, p),
   remove: (id) => api.del(`/hard-drives/${id}/`),
+  // Disk endpoints: the backend answers them on its own computer only.
+  volumes: () => api.get("/hard-drives/volumes/"),
+  browse: (serial, path) =>
+    api.get(`/hard-drives/browse/${qs({ serial, path })}`),
+  register: (p) => api.post("/hard-drives/register/", p),
+  bind: (id, p) => api.post(`/hard-drives/${id}/bind/`, p),
+  refresh: () => api.post("/hard-drives/refresh/"),
 };
 
 export const episodeApi = {

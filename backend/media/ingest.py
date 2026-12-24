@@ -102,10 +102,11 @@ def _get_person(nm, name, extra=None):
 
 
 def _link_drive(file_path):
-    norm = os.path.abspath(file_path)
+    norm = os.path.normcase(os.path.abspath(file_path))
     for drive in HardDrive.objects.exclude(mount_path=""):
-        mount = os.path.abspath(os.path.expanduser(drive.mount_path))
-        if norm == mount or norm.startswith(mount + os.sep):
+        mount = os.path.normcase(os.path.abspath(os.path.expanduser(drive.mount_path)))
+        # A drive root ("E:\\") already ends with the separator.
+        if norm == mount or norm.startswith(os.path.join(mount, "")):
             return drive
     return None
 

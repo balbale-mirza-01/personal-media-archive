@@ -315,15 +315,9 @@ export function driveFromApi(h) {
   if (!h) return h;
   return { ...h, id: String(h.id) };
 }
+// Only the names are typed in; the rest comes from the volume.
 export function driveToApi(h) {
-  return {
-    label: h.label || "",
-    name: h.name || "",
-    mount_path: h.mount_path || "",
-    is_connected: !!h.is_connected,
-    total_size_gb: h.total_size_gb ?? null,
-    free_size_gb: h.free_size_gb ?? null,
-  };
+  return { label: h.label || "", name: h.name || "" };
 }
 
 function cap(s) {

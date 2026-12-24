@@ -18,10 +18,10 @@ export default function HardDriveDetail() {
           Hard drive not found.
         </p>
         <Link
-          to="/settings"
+          to="/library"
           className="mt-3 inline-flex items-center gap-1 text-teal-600 dark:text-teal-400 text-sm"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to settings
+          <ArrowLeft className="h-4 w-4" /> Back to library
         </Link>
       </div>
     );
@@ -31,18 +31,18 @@ export default function HardDriveDetail() {
     (m.files || []).some((f) => f.hard_drive_id === hd.id),
   );
   const usedSpace = driveUsedSpace(db, hd.id);
-  const freeSpace = Math.max(0, (hd.total_space || 0) - usedSpace);
-  const usedPct = hd.total_space
-    ? Math.round((usedSpace / hd.total_space) * 100)
-    : 0;
+  // The volume's own figures, from the last time it was connected.
+  const total = (hd.total_size_gb || 0) * 1024 ** 3;
+  const free = (hd.free_size_gb || 0) * 1024 ** 3;
+  const usedPct = total ? Math.round(((total - free) / total) * 100) : 0;
 
   return (
     <div className="space-y-6">
       <Link
-        to="/settings"
+        to="/library"
         className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400"
       >
-        <ArrowLeft className="h-4 w-4" /> Back to settings
+        <ArrowLeft className="h-4 w-4" /> Back to library
       </Link>
 
       <div className="rounded-2xl border border-border bg-card p-6">
@@ -67,19 +67,18 @@ export default function HardDriveDetail() {
         </div>
 
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <SpaceCard label="Total Space" value={formatFileSize(total)} />
+          <SpaceCard label="Free Space" value={formatFileSize(free)} />
           <SpaceCard
-            label="Total Space"
-            value={formatFileSize(hd.total_space)}
+            label="Media files tracked"
+            value={formatFileSize(usedSpace)}
           />
-          <SpaceCard label="Used Space" value={formatFileSize(usedSpace)} />
-          <SpaceCard label="Free Space" value={formatFileSize(freeSpace)} />
         </div>
         <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-          Used space is calculated automatically from the sizes of files stored
-          on this drive.
+          Total and free space are read from the drive while it is connected.
         </p>
 
-        {hd.total_space > 0 && (
+        {total > 0 && (
           <div className="mt-4">
             <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
               <span>Usage</span>

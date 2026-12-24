@@ -28,6 +28,7 @@ import GenreDetail from "@/pages/GenreDetail";
 import PersonDetail from "@/pages/PersonDetail";
 import HardDriveDetail from "@/pages/HardDriveDetail";
 import Watchlist from "@/pages/Watchlist";
+import Library from "@/pages/Library";
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, authError, navigateToLogin } = useAuth();
@@ -64,6 +65,7 @@ const AuthenticatedApp = () => {
               <Route path="/" element={<Home />} />
               <Route path="/catalog" element={<Catalog />} />
               <Route path="/scan" element={<Scan />} />
+              <Route path="/library" element={<Library />} />
               <Route path="/media/:id" element={<MediaDetail />} />
               <Route path="/genres" element={<Genres />} />
               <Route path="/persons" element={<Persons />} />

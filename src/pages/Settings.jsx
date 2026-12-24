@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   RefreshCw,
-  HardDrive,
   Plus,
   Trash2,
   Pencil,
@@ -19,7 +18,6 @@ import { getSnapshotMeta } from "@/lib/offlineStore";
 import { formatSynced } from "@/lib/formatSynced";
 import { Modal, Field } from "./Genres";
 import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
-import { formatFileSize, driveUsedSpace } from "@/lib/store";
 
 export default function Settings() {
   const {
@@ -28,9 +26,6 @@ export default function Settings() {
     snapshotMeta,
     syncLocalFromBackend,
     clearOfflineCopy,
-    addHardDrive,
-    updateHardDrive,
-    deleteHardDrive,
     addTag,
     updateTag,
     deleteTag,
@@ -38,13 +33,6 @@ export default function Settings() {
   const { ro } = useReadOnly();
   const [msg, setMsg] = useState(null);
   const [syncing, setSyncing] = useState(false);
-  const [editingHd, setEditingHd] = useState(null); // 'new' or hd object
-  const [hdForm, setHdForm] = useState({
-    label: "",
-    name: "",
-    is_connected: true,
-    total_space: "",
-  });
 
   const flash = (text, tone = "success") =>
     setMsg({ text, tone, id: Date.now() });
@@ -119,41 +107,6 @@ export default function Settings() {
     a.click();
     URL.revokeObjectURL(url);
   };
-
-  const openNewHd = () => {
-    setHdForm({ label: "", name: "", is_connected: true, total_space: "" });
-    setEditingHd("new");
-  };
-  const openEditHd = (h) => {
-    setHdForm({ ...h, total_space: h.total_space || "" });
-    setEditingHd(h.id);
-  };
-
-  const submitHd = (e) => {
-    e.preventDefault();
-    const payload = {
-      label: hdForm.label,
-      name: hdForm.name,
-      is_connected: !!hdForm.is_connected,
-      total_space: hdForm.total_space === "" ? 0 : Number(hdForm.total_space),
-    };
-    if (editingHd === "new") addHardDrive(payload);
-    else updateHardDrive(editingHd, payload);
-    setEditingHd(null);
-    flash("Hard drive saved.");
-  };
-
-  const totalSize = db.media.reduce(
-    (sum, m) =>
-      sum + (m.files || []).reduce((s, f) => s + (f.file_size || 0), 0),
-    0,
-  );
-  const editingUsed =
-    editingHd && editingHd !== "new" ? driveUsedSpace(db, editingHd) : 0;
-  const editingFree = Math.max(
-    0,
-    (Number(hdForm.total_space) || 0) - editingUsed,
-  );
 
   // ---- Tags management ----
   const [editingTag, setEditingTag] = useState(null); // 'new' or tag object
@@ -277,102 +230,6 @@ export default function Settings() {
               </p>
             </div>
           </button>
-        </div>
-      </section>
-
-      {/* Hard drives */}
-      <section className="rounded-xl border border-border bg-card p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="font-semibold text-foreground flex items-center gap-2">
-              <HardDrive className="h-5 w-5 text-teal-500" /> Hard Drives
-            </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              {db.hardDrives.length} drives · {formatFileSize(totalSize)}{" "}
-              tracked
-            </p>
-          </div>
-          <button
-            onClick={openNewHd}
-            className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:border-teal-400"
-            {...ro}
-          >
-            <Plus className="h-4 w-4" /> Add Drive
-          </button>
-        </div>
-        <div className="space-y-2">
-          {db.hardDrives.map((h) => {
-            const titles = db.media.filter((m) =>
-              (m.files || []).some((f) => f.hard_drive_id === h.id),
-            ).length;
-            const used = driveUsedSpace(db, h.id);
-            const free = Math.max(0, (h.total_space || 0) - used);
-            const usedPct = h.total_space
-              ? Math.round((used / h.total_space) * 100)
-              : 0;
-            return (
-              <div
-                key={h.id}
-                className="rounded-lg border border-border p-3 hover:border-teal-400 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full ${h.is_connected ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`}
-                  />
-                  <Link to={`/hard-drive/${h.id}`} className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="rounded-full bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300 ring-1 ring-inset ring-blue-600/20 px-2.5 py-0.5 text-xs font-medium hover:opacity-80">
-                        {h.label}
-                      </span>
-                      <span className="text-sm text-foreground truncate">
-                        {h.name}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                      {titles} titles · {formatFileSize(h.total_space)} total ·{" "}
-                      {formatFileSize(free)} free
-                    </p>
-                  </Link>
-                  <button
-                    onClick={() =>
-                      updateHardDrive(h.id, { is_connected: !h.is_connected })
-                    }
-                    {...ro}
-                    className="text-xs text-teal-600 dark:text-teal-400 hover:underline whitespace-nowrap"
-                  >
-                    {h.is_connected ? "Disconnect" : "Connect"}
-                  </button>
-                  <button
-                    onClick={() => openEditHd(h)}
-                    className="p-1.5 text-slate-400 hover:text-teal-500 rounded"
-                    title="Edit"
-                    {...ro}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      confirm(`Delete ${h.label}?`) && deleteHardDrive(h.id)
-                    }
-                    className="p-1.5 text-slate-400 hover:text-rose-500 rounded"
-                    {...ro}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-                {h.total_space > 0 && (
-                  <div className="mt-2 ml-5">
-                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-700/60 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-teal-500"
-                        style={{ width: `${usedPct}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
         </div>
       </section>
 
@@ -513,80 +370,6 @@ export default function Settings() {
           </button>
         </div>
       </section>
-
-      {editingHd && (
-        <Modal
-          title={editingHd === "new" ? "Add Hard Drive" : "Edit Hard Drive"}
-          onClose={() => setEditingHd(null)}
-        >
-          <form onSubmit={submitHd} className="space-y-4">
-            <Field label="Label">
-              <input
-                value={hdForm.label}
-                onChange={(e) =>
-                  setHdForm({ ...hdForm, label: e.target.value })
-                }
-                placeholder="HDD3"
-                required
-                className="input"
-              />
-            </Field>
-            <Field label="Name">
-              <input
-                value={hdForm.name}
-                onChange={(e) => setHdForm({ ...hdForm, name: e.target.value })}
-                placeholder="Seagate 8TB"
-                required
-                className="input"
-              />
-            </Field>
-            <Field label="Total Space (bytes)">
-              <input
-                type="number"
-                value={hdForm.total_space}
-                onChange={(e) =>
-                  setHdForm({ ...hdForm, total_space: e.target.value })
-                }
-                placeholder="4000000000000"
-                className="input"
-              />
-            </Field>
-            <div className="rounded-lg bg-slate-50 dark:bg-slate-800/40 p-3 text-xs text-slate-500 dark:text-slate-400">
-              Auto-calculated:{" "}
-              <b className="text-foreground">{formatFileSize(editingUsed)}</b>{" "}
-              used ·{" "}
-              <b className="text-foreground">{formatFileSize(editingFree)}</b>{" "}
-              free
-            </div>
-            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={hdForm.is_connected}
-                onChange={(e) =>
-                  setHdForm({ ...hdForm, is_connected: e.target.checked })
-                }
-                className="rounded"
-              />
-              Currently connected
-            </label>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingHd(null)}
-                className="rounded-lg border border-border px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 text-sm font-medium"
-              >
-                Save
-              </button>
-            </div>
-          </form>
-        </Modal>
-      )}
 
       {editingTag && (
         <Modal

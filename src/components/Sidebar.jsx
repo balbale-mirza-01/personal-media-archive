@@ -10,6 +10,7 @@ import {
   HardDrive,
   X,
   Bookmark,
+  FolderTree,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/StoreContext";
@@ -19,6 +20,7 @@ const nav = [
   { to: "/catalog", label: "Catalog", icon: Clapperboard },
   { to: "/watchlist", label: "Watchlist", icon: Bookmark },
   { to: "/scan", label: "Scan & Import", icon: ScanSearch },
+  { to: "/library", label: "Library", icon: FolderTree },
   { to: "/genres", label: "Genres", icon: Tags },
   { to: "/persons", label: "Persons", icon: Users },
   { to: "/settings", label: "Settings & Backup", icon: Settings },

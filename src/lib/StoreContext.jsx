@@ -224,6 +224,18 @@ export function StoreProvider({ children }) {
     load();
   }, [load, hydrateTick]);
 
+  // Once the live data is there, check which drives are plugged in. Fails
+  // quietly on another computer; the Library page reports errors itself.
+  useEffect(() => {
+    if (mode !== "api") return;
+    driveApi
+      .refresh()
+      .then((rows) =>
+        setDb((d) => ({ ...d, hardDrives: rows.map(driveFromApi) })),
+      )
+      .catch(() => {});
+  }, [mode, hydrateTick]);
+
   // Re-load whenever the API token appears or disappears (login/logout).
   useEffect(() => {
     const check = () => {
@@ -485,45 +497,54 @@ export function StoreProvider({ children }) {
   );
 
   // ================= Hard drive CRUD =================
-  const addHardDrive = useCallback(
-    async (h) => {
-      assertWritable();
-      const item = driveFromApi(await driveApi.create(driveToApi(h)));
+  const putDrive = useCallback(
+    (item) =>
       update((d) => {
-        d.hardDrives.push(item);
+        const i = d.hardDrives.findIndex((x) => x.id === item.id);
+        if (i >= 0) d.hardDrives[i] = item;
+        else d.hardDrives.push(item);
         return d;
-      });
-      return item;
-    },
+      }),
     [update],
+  );
+  const registerDrive = useCallback(
+    async (payload) => {
+      assertWritable();
+      putDrive(driveFromApi(await driveApi.register(payload)));
+    },
+    [putDrive],
+  );
+  const bindDrive = useCallback(
+    async (id, payload) => {
+      assertWritable();
+      putDrive(driveFromApi(await driveApi.bind(id, payload)));
+    },
+    [putDrive],
   );
   const updateHardDrive = useCallback(
     async (id, patch) => {
       assertWritable();
-      const item = driveFromApi(await driveApi.update(id, driveToApi(patch)));
-      update((d) => {
-        const i = d.hardDrives.findIndex((x) => x.id === String(id));
-        if (i >= 0) d.hardDrives[i] = { ...d.hardDrives[i], ...item };
-        return d;
-      });
+      putDrive(
+        driveFromApi(await driveApi.update(id, driveToApi(patch))),
+      );
     },
-    [update],
+    [putDrive],
   );
   const deleteHardDrive = useCallback(
     async (id) => {
       assertWritable();
-      try {
-        await driveApi.remove(id);
-      } catch {
-        /* ignore stale deletes */
-      }
-      update((d) => {
-        d.hardDrives = d.hardDrives.filter((x) => x.id !== String(id));
-        return d;
-      });
+      await driveApi.remove(id);
+      // Reload: the drive's files changed with it.
+      setHydrateTick((x) => x + 1);
     },
-    [update],
+    [],
   );
+  // Ask the computer which drives are plugged in right now.
+  const refreshDrives = useCallback(async () => {
+    assertWritable();
+    const drives = (await driveApi.refresh()).map(driveFromApi);
+    update((d) => ({ ...d, hardDrives: drives }));
+  }, [update]);
 
   // ================= Tag CRUD =================
   const addTag = useCallback(
@@ -727,7 +748,9 @@ export function StoreProvider({ children }) {
     addPerson,
     updatePerson,
     deletePerson,
-    addHardDrive,
+    registerDrive,
+    bindDrive,
+    refreshDrives,
     updateHardDrive,
     deleteHardDrive,
     addTag,

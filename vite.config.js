@@ -17,6 +17,9 @@ export default defineConfig({
       "/api": {
         target: process.env.VITE_PROXY_TARGET || "http://localhost:8000",
         changeOrigin: true,
+        // Tells the backend where a request really came from: disk
+        // endpoints only answer this computer.
+        xfwd: true,
       },
     },
   },

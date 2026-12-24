@@ -14,6 +14,7 @@ const titles = {
   "/catalog": "Media Catalog",
   "/watchlist": "Watchlist",
   "/scan": "Scan & Import",
+  "/library": "Library",
   "/genres": "Genres",
   "/persons": "Persons & Crew",
   "/settings": "Settings & Backup",

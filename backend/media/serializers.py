@@ -31,8 +31,15 @@ class HardDriveSerializer(serializers.ModelSerializer):
         model = HardDrive
         fields = [
             "id", "label", "name", "mount_path", "is_connected",
-            "total_size_gb", "free_size_gb", "created_at", "updated_at",
+            "total_size_gb", "free_size_gb", "volume_serial", "volume_label",
+            "library_root", "last_scan_at", "created_at", "updated_at",
         ]
+        # Set by registering the drive, not typed in.
+        read_only_fields = [
+            "mount_path", "is_connected", "total_size_gb", "free_size_gb",
+            "volume_serial", "volume_label", "library_root", "last_scan_at",
+        ]
+        validators = []  # the volume/folder rule is checked in drives.bind
 
 
 class GenreSerializer(serializers.ModelSerializer):

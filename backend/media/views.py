@@ -11,6 +11,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from . import drives, volumes
 from .bulk_match import bulk_match_lines
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
@@ -18,6 +19,7 @@ from .ingest import ingest_selections
 from .models import (
     Episode, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag,
 )
+from .permissions import IsLocalRequest
 from .scanner import scan_directory
 from .selectors import UNAIRED_EPISODE, recompute_season, recompute_series
 from .serializers import (
@@ -63,6 +65,58 @@ class HardDriveViewSet(viewsets.ModelViewSet):
     serializer_class = HardDriveSerializer
     permission_classes = [IsAuthenticated]
     search_fields = ["label", "name"]
+
+    LOCAL = [IsAuthenticated, IsLocalRequest]
+
+    @action(detail=False, methods=["get"], permission_classes=LOCAL)
+    def volumes(self, request):
+        """Disks connected now, with the drives registered on each."""
+        registered = {}
+        for drive in HardDrive.objects.exclude(volume_serial=""):
+            registered.setdefault(drive.volume_serial, []).append(drive.label)
+        return Response([
+            {"serial": v.serial, "root": v.root, "label": v.label, "kind": v.kind,
+             "total_size_gb": round(v.total_bytes / drives.BYTES_PER_GB, 2)
+             if v.total_bytes else None,
+             "drives": registered.get(v.serial, [])}
+            for v in volumes.list_volumes()
+        ])
+
+    @action(detail=False, methods=["get"], permission_classes=LOCAL)
+    def browse(self, request):
+        """Folders of a volume, to pick the library folder."""
+        try:
+            return Response(drives.browse(
+                request.query_params.get("serial", ""),
+                request.query_params.get("path", "")))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=False, methods=["post"], permission_classes=LOCAL)
+    def register(self, request):
+        """A new drive: {label, name, volume_serial, library_root}."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return self._bind(HardDrive(**serializer.validated_data), request, 201)
+
+    @action(detail=True, methods=["post"], permission_classes=LOCAL)
+    def bind(self, request, pk=None):
+        """Set or change the folder of an existing drive."""
+        return self._bind(self.get_object(), request, 200)
+
+    def _bind(self, drive, request, ok_status):
+        try:
+            drives.bind(drive, str(request.data.get("volume_serial") or ""),
+                        request.data.get("library_root", ""))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+        return Response(self.get_serializer(drive).data, status=ok_status)
+
+    @action(detail=False, methods=["post"], permission_classes=LOCAL)
+    def refresh(self, request):
+        """Check which drives are connected and return them all."""
+        drives.refresh()
+        return Response(self.get_serializer(HardDrive.objects.order_by("id"), many=True).data)
 
 
 class GenreViewSet(viewsets.ModelViewSet):
