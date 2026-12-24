@@ -163,5 +163,7 @@ class RegistryTests(TestCase):
             self.assertEqual(response.status_code, 200, address)
 
     def test_files_are_linked_to_a_drive_registered_at_its_root(self):
-        HardDrive.objects.create(label="R", mount_path=os.path.abspath(os.sep))
+        # The root of the drive the temp folder is on: on Windows that need not
+        # be the drive the project is on.
+        HardDrive.objects.create(label="R", mount_path=self.tmp.anchor)
         self.assertEqual(_link_drive(str(self.tmp / "a.mkv")).label, "R")
