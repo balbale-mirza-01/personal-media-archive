@@ -1,27 +1,23 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   ScanSearch,
-  FolderOpen,
   ClipboardPaste,
   Loader2,
   CheckCircle2,
   AlertTriangle,
   ExternalLink,
-  FileVideo,
-  Trash2,
   RefreshCw,
-  ListChecks,
   KeyRound,
   ChevronDown,
   ChevronRight,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { useStore } from "@/lib/StoreContext";
 import { uid } from "@/lib/store";
 import { scanApi } from "@/api/endpoints";
 import { cn } from "@/lib/utils";
 import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 
-const VIDEO_EXT = [".mkv", ".mp4"];
 const IMDB_ID_RE = /^tt\d{7,10}$/i;
 
 // Placeholder text only — shows the accepted line formats in the bulk textarea.
@@ -90,12 +86,6 @@ function ConfPill({ value }) {
   );
 }
 
-function fmtSize(bytes) {
-  if (!bytes && bytes !== 0) return "—";
-  const mb = bytes / (1024 * 1024);
-  return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(1)} MB`;
-}
-
 // Map one backend bulk-match row -> local editable match row.
 function rowToMatch(r) {
   const candidates = (r.candidates || []).map((c) => ({
@@ -136,13 +126,6 @@ function rowToMatch(r) {
 
 export default function Scan() {
   const { db, readOnly, refresh } = useStore();
-  const fileInputRef = useRef(null);
-
-  // ----- US4: folder scanner state -----
-  const [scannedFiles, setScannedFiles] = useState([]);
-  const [scanSkipped, setScanSkipped] = useState(0);
-  const [scanning, setScanning] = useState(false);
-
   // ----- US3: batch list + review table state -----
   const [bulkText, setBulkText] = useState(SAMPLE_BULK);
   const [matching, setMatching] = useState(false);
@@ -176,49 +159,6 @@ export default function Scan() {
   const notify = (kind, msg) => {
     setNotice({ kind, msg });
     setTimeout(() => setNotice((n) => (n && n.msg === msg ? null : n)), 6000);
-  };
-
-  // ================= User Story 4 — client-side folder scanner =================
-  const onPickFolder = (e) => {
-    const fileList = Array.from(e.target.files || []);
-    setScanning(true);
-    // Defer heavy mapping so the spinner paints for very large trees.
-    setTimeout(() => {
-      let skipped = 0;
-      const videos = [];
-      for (const f of fileList) {
-        const rel = f.webkitRelativePath || f.name || "";
-        const name = (rel.split(/[\\/]/).pop() || f.name || "").toLowerCase();
-        if (!VIDEO_EXT.some((ext) => name.endsWith(ext))) {
-          skipped += 1;
-          continue;
-        }
-        videos.push({
-          id: uid("f"),
-          name: rel.split(/[\\/]/).pop() || f.name,
-          relPath: rel,
-          size: f.size,
-        });
-      }
-      setScannedFiles(videos);
-      setScanSkipped(skipped);
-      setScanning(false);
-      appendLog(
-        `Folder scan: ${videos.length} video file(s), ${skipped} non-video skipped.`,
-      );
-      if (!fileList.length)
-        appendLog("No files were returned by the folder picker.");
-    }, 30);
-    // Reset input value so the same folder can be re-picked.
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const proceedToMatch = () => {
-    const lines = scannedFiles.map((f) => f.relPath || f.name);
-    if (!lines.length) return;
-    setBulkText(lines.join("\n"));
-    appendLog(`Proceeding to match ${lines.length} scanned file(s)…`);
-    runBatchMatch(lines);
   };
 
   // ================= User Story 3 — batch query processing & matching =================
@@ -435,8 +375,12 @@ export default function Scan() {
               Scan &amp; Bulk Import
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Scan a folder, batch-match mixed lists against IMDb, review
-              matches, then import.
+              Batch-match mixed lists against IMDb, review matches, then import.
+              To scan a drive, use{" "}
+              <Link to="/library?tab=scan" className="text-teal-600 underline">
+                Library → Scan
+              </Link>
+              .
             </p>
           </div>
         </div>
@@ -500,108 +444,8 @@ export default function Scan() {
       </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* ---------- Left column: US4 folder scanner + bulk list ---------- */}
+        {/* ---------- Left column: bulk list ---------- */}
         <div className="space-y-6">
-          {/* Folder Scanner */}
-          <section className="rounded-xl border border-border bg-card p-5">
-            <h3 className="mb-1 flex items-center gap-2 font-semibold text-foreground">
-              <FolderOpen className="h-4 w-4 text-teal-600" /> Folder Scanner
-            </h3>
-            <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              Pick a folder on this device. Only <code>.mkv</code> /{" "}
-              <code>.mp4</code> files are kept (works in Chrome, Firefox, Safari
-              &amp; Edge). Nothing leaves your browser until you match.
-            </p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".mkv,.mp4,video/*"
-              webkitdirectory=""
-              multiple
-              className="hidden"
-              onChange={onPickFolder}
-            />
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                disabled={scanning}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
-              >
-                {scanning ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FolderOpen className="h-4 w-4" />
-                )}
-                Choose Folder…
-              </button>
-              {scannedFiles.length > 0 && (
-                <button
-                  onClick={() => {
-                    setScannedFiles([]);
-                    setScanSkipped(0);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                >
-                  <Trash2 className="h-4 w-4" /> Clear
-                </button>
-              )}
-            </div>
-
-            {scannedFiles.length > 0 && (
-              <div className="mt-4">
-                <div className="mb-2 flex items-center justify-between text-xs text-slate-500">
-                  <span>
-                    {scannedFiles.length} video file(s)
-                    {scanSkipped > 0 && ` · ${scanSkipped} non-video ignored`}
-                  </span>
-                  <button
-                    onClick={proceedToMatch}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 font-semibold text-white hover:bg-indigo-700"
-                  >
-                    <ListChecks className="h-3.5 w-3.5" /> Proceed to Match →
-                  </button>
-                </div>
-                <div className="max-h-64 overflow-auto rounded-lg border border-border">
-                  <table className="w-full text-left text-xs">
-                    <thead className="sticky top-0 bg-slate-50 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      <tr>
-                        <th className="px-3 py-2 font-medium">File</th>
-                        <th className="px-3 py-2 font-medium">Relative Path</th>
-                        <th className="px-3 py-2 text-right font-medium">
-                          Size
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {scannedFiles.map((f) => (
-                        <tr
-                          key={f.id}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/60"
-                        >
-                          <td className="px-3 py-1.5 font-medium text-foreground">
-                            <span className="inline-flex items-center gap-1.5">
-                              <FileVideo className="h-3.5 w-3.5 text-teal-600" />{" "}
-                              {f.name}
-                            </span>
-                          </td>
-                          <td
-                            className="max-w-[220px] truncate px-3 py-1.5 font-mono text-slate-500"
-                            title={f.relPath}
-                          >
-                            {f.relPath}
-                          </td>
-                          <td className="px-3 py-1.5 text-right tabular-nums text-slate-500">
-                            {fmtSize(f.size)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </section>
-
           {/* Bulk List */}
           <section className="rounded-xl border border-border bg-card p-5">
             <h3 className="mb-1 flex items-center gap-2 font-semibold text-foreground">
@@ -685,8 +529,7 @@ export default function Scan() {
 
             {!matching && !rows.length && (
               <p className="py-12 text-center text-sm text-slate-400">
-                No batch results yet. Scan a folder or paste a bulk list, then
-                run the matcher.
+                No batch results yet. Paste a bulk list, then run the matcher.
               </p>
             )}
 

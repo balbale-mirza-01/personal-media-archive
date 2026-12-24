@@ -227,6 +227,7 @@ function fileFromApi(f) {
     part_number: f.part_number ?? 1,
     hard_drive_id: f.hard_drive_id != null ? String(f.hard_drive_id) : null,
     episode_id: f.episode != null ? String(f.episode) : null,
+    missing_since: f.missing_since || null,
   };
 }
 

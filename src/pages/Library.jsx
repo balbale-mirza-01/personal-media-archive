@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   HardDrive,
   Plus,
@@ -12,16 +12,22 @@ import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { formatFileSize } from "@/lib/store";
 import { DriveSetupDialog } from "@/components/DriveSetupDialog";
+import { DriveScan } from "@/components/DriveScan";
 import { Modal, Field } from "./Genres";
 import { cn } from "@/lib/utils";
 
-const TABS = [{ id: "drives", label: "Drives" }];
+const TABS = [
+  { id: "drives", label: "Drives" },
+  { id: "scan", label: "Scan" },
+];
 
 const action =
   "inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:border-teal-400 disabled:opacity-50";
 
 export default function Library() {
-  const [tab, setTab] = useState("drives");
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "scan" ? "scan" : "drives";
+  const setTab = (id) => setParams({ tab: id }, { replace: true });
   return (
     <div className="space-y-5">
       <div className="flex gap-1 border-b border-border">
@@ -40,7 +46,7 @@ export default function Library() {
           </button>
         ))}
       </div>
-      <Drives />
+      {tab === "drives" ? <Drives /> : <DriveScan />}
     </div>
   );
 }
@@ -75,16 +81,17 @@ function Drives() {
       0,
     );
   const titlesOn = (id) =>
-    db.media.filter((m) =>
-      (m.files || []).some((f) => f.hard_drive_id === id),
-    ).length;
+    db.media.filter((m) => (m.files || []).some((f) => f.hard_drive_id === id))
+      .length;
 
   const remove = (drive) => {
     const count = filesOn(drive.id);
     if (
       confirm(
         `Remove ${drive.label}? Nothing on the disk changes.` +
-          (count ? ` ${count} file record(s) will no longer name a drive.` : ""),
+          (count
+            ? ` ${count} file record(s) will no longer name a drive.`
+            : ""),
       )
     )
       run(() => deleteHardDrive(drive.id));
@@ -143,7 +150,10 @@ function Drives() {
               : "Not connected";
         const gb = (value) => formatFileSize((value || 0) * 1024 ** 3);
         return (
-          <div key={h.id} className="rounded-xl border border-border bg-card p-4">
+          <div
+            key={h.id}
+            className="rounded-xl border border-border bg-card p-4"
+          >
             <div className="flex flex-wrap items-center gap-3">
               <span
                 className={cn(
@@ -164,11 +174,7 @@ function Drives() {
                 {status}
               </span>
               <div className="ml-auto flex gap-1.5">
-                <button
-                  onClick={() => setSetup(h)}
-                  className={action}
-                  {...ro}
-                >
+                <button onClick={() => setSetup(h)} className={action} {...ro}>
                   <FolderOpen className="h-4 w-4" />
                   {setUp ? "Change folder" : "Connect to folder"}
                 </button>
@@ -198,8 +204,11 @@ function Drives() {
               )}
               {setUp &&
                 `${h.volume_label || "(no name)"}, serial ${h.volume_serial}, folder /${h.library_root} · `}
-              {setUp && `${gb(h.free_size_gb)} free of ${gb(h.total_size_gb)} · `}
+              {setUp &&
+                `${gb(h.free_size_gb)} free of ${gb(h.total_size_gb)} · `}
               {titlesOn(h.id)} titles, {filesOn(h.id)} files
+              {h.waiting_files > 0 &&
+                `, ${h.waiting_files} scanned files not matched yet`}
             </p>
           </div>
         );

@@ -74,6 +74,8 @@ export const driveApi = {
   register: (p) => api.post("/hard-drives/register/", p),
   bind: (id, p) => api.post(`/hard-drives/${id}/bind/`, p),
   refresh: () => api.post("/hard-drives/refresh/"),
+  scan: (id) => api.post(`/hard-drives/${id}/scan/`),
+  add: (id, paths) => api.post(`/hard-drives/${id}/add/`, { paths }),
 };
 
 export const episodeApi = {

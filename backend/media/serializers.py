@@ -26,6 +26,11 @@ from .models import (
 
 class HardDriveSerializer(serializers.ModelSerializer):
     id = serializers.CharField(read_only=True)
+    # Scanned files not linked to a title yet.
+    waiting_files = serializers.SerializerMethodField()
+
+    def get_waiting_files(self, drive):
+        return drive.files.filter(media_item=None).count()
 
     class Meta:
         model = HardDrive
@@ -33,6 +38,7 @@ class HardDriveSerializer(serializers.ModelSerializer):
             "id", "label", "name", "mount_path", "is_connected",
             "total_size_gb", "free_size_gb", "volume_serial", "volume_label",
             "library_root", "last_scan_at", "created_at", "updated_at",
+            "waiting_files",
         ]
         # Set by registering the drive, not typed in.
         read_only_fields = [
@@ -157,8 +163,9 @@ class MediaFileSerializer(serializers.ModelSerializer):
         fields = [
             "id", "file_path", "file_name", "file_size_bytes", "quality",
             "source", "codec", "version_tag", "is_multi_part", "part_number",
-            "hard_drive_id", "episode",
+            "hard_drive_id", "episode", "missing_since",
         ]
+        read_only_fields = ["missing_since"]  # set by the drive scan
 
 
 class MediaItemSerializer(serializers.ModelSerializer):

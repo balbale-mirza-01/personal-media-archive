@@ -104,7 +104,7 @@ export default function Home() {
             Browse Catalog <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
-            to="/scan"
+            to="/library?tab=scan"
             className="inline-flex items-center gap-2 rounded-lg bg-teal-500/30 ring-1 ring-white/30 text-white px-4 py-2 text-sm font-semibold hover:bg-teal-500/40 transition-colors"
           >
             <ScanSearch className="h-4 w-4" /> Scan a Drive

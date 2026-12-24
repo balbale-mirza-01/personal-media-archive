@@ -623,7 +623,7 @@ function FilesTab({ media, db }) {
                         {f.is_multi_part && (
                           <Badge tone="violet">Part {f.part_number}</Badge>
                         )}
-                        {media.watch_status === "missing" && (
+                        {f.missing_since && (
                           <Badge tone="rose">Missing</Badge>
                         )}
                       </div>

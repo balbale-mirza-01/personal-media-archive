@@ -11,7 +11,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from . import drives, volumes
+from . import drives, library_scan, volumes
 from .bulk_match import bulk_match_lines
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
@@ -111,6 +111,25 @@ class HardDriveViewSet(viewsets.ModelViewSet):
         except drives.DriveError as exc:
             return _bad_request(str(exc))
         return Response(self.get_serializer(drive).data, status=ok_status)
+
+    @action(detail=True, methods=["post"], permission_classes=LOCAL)
+    def scan(self, request, pk=None):
+        """What is in the drive's Movies and Series folders. Adds nothing."""
+        try:
+            return Response(library_scan.scan(self.get_object()))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=True, methods=["post"], permission_classes=LOCAL)
+    def add(self, request, pk=None):
+        """Store the ticked folders: {"paths": ["Movies/Folder", ...]}."""
+        paths = request.data.get("paths")
+        if not isinstance(paths, list) or not paths:
+            return _bad_request("Tick at least one folder.")
+        try:
+            return Response(library_scan.add(self.get_object(), paths))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
 
     @action(detail=False, methods=["post"], permission_classes=LOCAL)
     def refresh(self, request):
