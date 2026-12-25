@@ -11,7 +11,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from . import drives, library_scan, match_queue, volumes
+from . import drives, fetch_queue, library_scan, match_queue, volumes
 from .bulk_match import bulk_match_lines
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
@@ -156,6 +156,7 @@ def _queue_row(folder, known):
         "last_error": folder.last_error,
         "linked_id": str(item.id) if item else "",
         "linked_title": item.title_en if item else "",
+        "linked_type": item.media_type if item else "",
         "file_count": len(files),
         "sample_file": min((f.file_name for f in files), key=str.casefold, default=""),
         "candidates": [{**c, "in_library": c["imdb_id"] in known} for c in folder.candidates],
@@ -180,15 +181,48 @@ class MatchQueueViewSet(viewsets.ViewSet):
         waiting = match_queue.pending().values_list("pk", flat=True)
         folders = self._rows(MediaFolder.objects.order_by("drive_id", "relative_path"))
         waiting = set(waiting)
-        return Response({"folders": [{**f, "pending": f["id"] in waiting} for f in folders]})
+        fetchable = set(fetch_queue.pending().values_list("pk", flat=True))
+        return Response({"folders": [
+            {**f, "pending": f["id"] in waiting, "fetchable": f["id"] in fetchable}
+            for f in folders]})
+
+    def _flagged(self, ids):
+        """Rows of the folders a request changed, with their queue flags."""
+        folders = MediaFolder.objects.filter(pk__in=ids)
+        waiting = set(match_queue.pending().filter(pk__in=ids).values_list("pk", flat=True))
+        fetchable = set(fetch_queue.pending().filter(pk__in=ids).values_list("pk", flat=True))
+        return [{**f, "pending": f["id"] in waiting, "fetchable": f["id"] in fetchable}
+                for f in self._rows(folders)]
 
     @action(detail=False, methods=["post"])
     def step(self, request):
         """Match the next few folders: {"after": cursor, "drive": id or ""}."""
         after = self._drive(request.data.get("after")) or 0
         result = match_queue.step(after, self._drive(request.data.get("drive")))
-        rows = self._rows(MediaFolder.objects.filter(pk__in=result["done"]))
-        return Response({**result, "folders": [{**f, "pending": False} for f in rows]})
+        return Response({**result, "folders": self._flagged(result["done"])})
+
+    @action(detail=False, methods=["post"], url_path="fetch-next")
+    def fetch_next(self, request):
+        """Fetch the next queued title: {"after": cursor, "drive": id or ""}."""
+        after = self._drive(request.data.get("after")) or 0
+        result = fetch_queue.step(after, self._drive(request.data.get("drive")))
+        return Response({**result, "folders": self._flagged(result["done"])})
+
+    @action(detail=True, methods=["post"])
+    def fetch(self, request, pk=None):
+        """Fetch this folder's title, or refresh it when already linked."""
+        folder = MediaFolder.objects.filter(pk=self._drive(pk)).first()
+        if folder is None:
+            return Response({"detail": "That folder is gone."}, status=404)
+        try:
+            result = fetch_queue.fetch_folder(folder)
+        except match_queue.MatchError as exc:
+            return _bad_request(str(exc))
+        return Response({**result, "folders": self._flagged(result["done"])})
+
+    @action(detail=True, methods=["post"])
+    def unlink(self, request, pk=None):
+        return self._change(pk, fetch_queue.unlink)
 
     def _change(self, pk, change):
         folder = MediaFolder.objects.filter(pk=self._drive(pk)).first()
@@ -198,9 +232,7 @@ class MatchQueueViewSet(viewsets.ViewSet):
             change(folder)
         except match_queue.MatchError as exc:
             return _bad_request(str(exc))
-        row = self._rows(MediaFolder.objects.filter(pk=folder.pk))[0]
-        waiting = match_queue.pending().filter(pk=folder.pk).exists()
-        return Response({**row, "pending": waiting})
+        return Response(self._flagged([folder.pk])[0])
 
     @action(detail=True, methods=["post"])
     def match(self, request, pk=None):

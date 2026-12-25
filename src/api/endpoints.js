@@ -70,6 +70,10 @@ export const queueApi = {
     api.post(`/match-queue/${id}/match/`, { imdb_id: imdbId }),
   ignore: (id) => api.post(`/match-queue/${id}/ignore/`),
   reset: (id) => api.post(`/match-queue/${id}/reset/`),
+  fetchNext: (after, drive) =>
+    api.post("/match-queue/fetch-next/", { after, drive }),
+  fetch: (id) => api.post(`/match-queue/${id}/fetch/`),
+  unlink: (id) => api.post(`/match-queue/${id}/unlink/`),
 };
 
 export const driveApi = {

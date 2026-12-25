@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, Play, Square } from "lucide-react";
+import { Download, Loader2, Play, Square } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { queueApi } from "@/api/endpoints";
 import { Badge } from "@/components/Badge";
+import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 import { cn } from "@/lib/utils";
 
 const FILTERS = [
@@ -35,6 +36,11 @@ const button =
 const primary =
   "inline-flex items-center gap-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 text-sm font-medium disabled:opacity-50";
 
+const BATCH = 20;
+const MAX_FAILURES = 3; // fetches failing in a row: stop the batch
+const BLOCKED =
+  "IMDb blocked the request. Add a fresh token under IMDb connection, then fetch again. The rest is still queued.";
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const imdbUrl = (id) => `https://www.imdb.com/title/${id}/`;
 
@@ -57,7 +63,10 @@ export function MatchQueue() {
   const [folders, setFolders] = useState(null);
   const [driveId, setDriveId] = useState("");
   const [filter, setFilter] = useState("pending");
-  const [progress, setProgress] = useState(null); // {done, total} while running
+  const [progress, setProgress] = useState(null); // {kind, done, total}
+  const [size, setSize] = useState(String(BATCH));
+  const [showToken, setShowToken] = useState(false);
+  const [message, setMessage] = useState("");
   const [stopping, setStopping] = useState(false);
   const [busy, setBusy] = useState(null); // id of the folder being changed
   const [error, setError] = useState("");
@@ -92,21 +101,98 @@ export function MatchQueue() {
   const active = FILTERS.find((f) => f.id === filter);
   const shown = mine.filter(active.match);
   const running = !!progress;
+  const titles = new Set(mine.filter((f) => f.fetchable).map((f) => f.imdb_id))
+    .size;
+  const batch = Math.min(titles, Math.max(0, parseInt(size, 10) || 0));
 
   const replace = (rows) =>
     setFolders((all) =>
       all.map((old) => rows.find((row) => row.id === old.id) || old),
     );
 
-  const run = async () => {
+  const start = () => {
     stop.current = false;
     setStopping(false);
     setError("");
+    setMessage("");
+  };
+
+  const blocked = () => {
+    setShowToken(true);
+    setError(BLOCKED);
+  };
+
+  const fetchBatch = async () => {
+    start();
+    let done = 0;
+    let after = 0;
+    let failed = 0;
+    let inARow = 0;
+    let linked = false;
+    setProgress({ kind: "fetch", done, total: batch });
+    try {
+      while (!stop.current && done < batch) {
+        const result = await queueApi.fetchNext(after, driveId);
+        replace(result.folders);
+        linked ||= result.folders.some((f) => f.state === "linked");
+        if (result.cursor === after && !result.blocked) break;
+        after = result.cursor;
+        if (result.title) done += 1;
+        if (result.error && !result.blocked) {
+          failed += 1;
+          inARow += 1;
+          done += 1;
+        } else inARow = 0;
+        setProgress({ kind: "fetch", done, total: batch });
+        if (result.blocked) {
+          blocked();
+          break;
+        }
+        if (inARow >= MAX_FAILURES) {
+          setError(
+            `${MAX_FAILURES} titles in a row failed, so the batch stopped. Last error: ${result.error}`,
+          );
+          break;
+        }
+        if (!result.remaining) break;
+      }
+    } catch (err) {
+      setError(`Fetching stopped: ${err.message}`);
+    }
+    setProgress(null);
+    if (failed)
+      setMessage(
+        `${plural(failed, "title")} failed. The reason is shown on the folder, under Matched.`,
+      );
+    await load();
+    if (linked) refresh();
+  };
+
+  const fetchOne = async (folder) => {
+    start();
+    setBusy(folder.id);
+    try {
+      const result = await queueApi.fetch(folder.id);
+      replace(result.folders);
+      if (result.blocked) blocked();
+      else if (result.error) setError(`${folder.name}: ${result.error}`);
+      else setMessage(`${result.title}: details saved.`);
+      await load();
+      if (result.done.length) refresh();
+    } catch (err) {
+      setError(`${folder.name}: ${err.message}`);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const run = async () => {
+    start();
     const total = waiting;
     let done = 0;
     let after = 0;
     let linked = false;
-    setProgress({ done, total });
+    setProgress({ kind: "match", done, total });
     try {
       while (!stop.current) {
         const result = await queueApi.step(after, driveId);
@@ -114,7 +200,11 @@ export function MatchQueue() {
         linked ||= result.folders.some((f) => f.state === "linked");
         done += result.done.length;
         after = result.cursor;
-        setProgress({ done, total: Math.max(total, done + result.remaining) });
+        setProgress({
+          kind: "match",
+          done,
+          total: Math.max(total, done + result.remaining),
+        });
         if (result.halted) {
           setError(result.halted);
           break;
@@ -132,10 +222,12 @@ export function MatchQueue() {
   const change = async (folder, task) => {
     setBusy(folder.id);
     setError("");
+    setMessage("");
     try {
       const row = await task();
       replace([row]);
-      if (row.state === "linked") refresh();
+      // Linked or unlinked: the catalog's files changed.
+      if (row.state === "linked" || folder.state === "linked") refresh();
       return true;
     } catch (err) {
       setError(`${folder.name}: ${err.message}`);
@@ -175,19 +267,60 @@ export function MatchQueue() {
             {stopping ? "Stopping…" : "Stop"}
           </button>
         ) : (
-          <button onClick={run} disabled={!waiting} className={primary}>
-            <Play className="h-4 w-4" /> Match {plural(waiting, "folder")}
-          </button>
+          <>
+            <button
+              onClick={run}
+              disabled={!waiting || busy !== null}
+              className={primary}
+            >
+              <Play className="h-4 w-4" /> Match {plural(waiting, "folder")}
+            </button>
+            <button
+              onClick={fetchBatch}
+              disabled={!batch || busy !== null}
+              className={primary}
+            >
+              <Download className="h-4 w-4" /> Fetch details for{" "}
+              {plural(batch, "title")}
+            </button>
+            <label className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+              Batch size
+              <input
+                type="number"
+                min="1"
+                value={size}
+                onChange={(e) => setSize(e.target.value)}
+                className="input w-20"
+              />
+            </label>
+          </>
         )}
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Matching needs no token and changes nothing on the drive.
-        </p>
       </div>
+      <p className="text-sm text-slate-500 dark:text-slate-400">
+        Matching needs no token; fetching details does. Neither changes anything
+        on the drive.
+      </p>
+
+      <details
+        open={showToken}
+        onToggle={(e) => setShowToken(e.currentTarget.open)}
+        className="rounded-xl border border-border bg-card px-4 py-3"
+      >
+        <summary className="cursor-pointer text-sm font-medium text-foreground">
+          IMDb connection
+        </summary>
+        {showToken && (
+          <div className="mt-3">
+            <ImdbCredentialsPanel />
+          </div>
+        )}
+      </details>
 
       {progress && (
         <div role="status" className="space-y-1">
           <p className="flex items-center gap-2 text-sm text-foreground">
             <Loader2 className="h-4 w-4 animate-spin" />
+            {progress.kind === "fetch" ? "Fetching details: " : "Matching: "}
             {progress.done} of {progress.total} done. Each one is saved, so you
             can stop at any time.
           </p>
@@ -200,6 +333,11 @@ export function MatchQueue() {
       )}
       {error && (
         <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
+      )}
+      {message && (
+        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+          {message}
+        </p>
       )}
 
       <div className="flex flex-wrap gap-1.5">
@@ -238,6 +376,8 @@ export function MatchQueue() {
               folder={folder}
               disabled={running || busy !== null}
               change={change}
+              fetchOne={fetchOne}
+              fetching={busy === folder.id && !running}
             />
           ))}
         </ul>
@@ -246,7 +386,7 @@ export function MatchQueue() {
   );
 }
 
-function QueueRow({ folder, disabled, change }) {
+function QueueRow({ folder, disabled, change, fetchOne, fetching }) {
   const [typed, setTyped] = useState("");
   const state = STATE[folder.state];
   const open = !folder.linked_id && folder.state !== "ignored";
@@ -276,6 +416,12 @@ function QueueRow({ folder, disabled, change }) {
           {!folder.present && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
               Not on the drive at the last scan.
+            </p>
+          )}
+          {folder.linked_type && folder.linked_type !== folder.kind && (
+            <p className="text-xs text-amber-600 dark:text-amber-400">
+              IMDb calls this a {folder.linked_type}, but the folder is under{" "}
+              {folder.kind === "series" ? "Series" : "Movies"}.
             </p>
           )}
           {folder.last_error && (
@@ -343,8 +489,51 @@ function QueueRow({ folder, disabled, change }) {
         </ul>
       )}
 
+      {folder.linked_id && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Fetch "${folder.linked_title}" again? Title, year, plot and other IMDb fields are replaced. Your rating, notes, tags and watch status stay.`,
+                )
+              )
+                fetchOne(folder);
+            }}
+            disabled={disabled}
+            className={button}
+          >
+            {fetching ? "Fetching…" : "Refresh"}
+          </button>
+          <button
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Unlink this folder from "${folder.linked_title}"? The title stays in your catalog.`,
+                )
+              )
+                change(folder, () => queueApi.unlink(folder.id));
+            }}
+            disabled={disabled}
+            className={button}
+          >
+            Unlink
+          </button>
+        </div>
+      )}
+
       {!folder.linked_id && (
         <div className="flex flex-wrap items-center gap-2">
+          {folder.state === "matched" && (
+            <button
+              onClick={() => fetchOne(folder)}
+              disabled={disabled}
+              aria-label={`Fetch details for ${folder.name}`}
+              className={button}
+            >
+              {fetching ? "Fetching…" : "Fetch"}
+            </button>
+          )}
           {open && (
             <form onSubmit={submit} className="flex items-center gap-2">
               <input
