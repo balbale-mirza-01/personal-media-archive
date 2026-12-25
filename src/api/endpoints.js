@@ -136,4 +136,6 @@ export const seriesApi = {
   refreshSeasons: (mediaId) =>
     api.post(`/media-items/${mediaId}/refresh-seasons/`),
   fetchSeason: (seasonId) => api.post(`/seasons/${seasonId}/fetch-episodes/`),
+  assignFile: (mediaId, payload) =>
+    api.post(`/media-items/${mediaId}/assign-file/`, payload),
 };

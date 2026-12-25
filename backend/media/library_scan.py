@@ -17,6 +17,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import drives, volumes
+from .episodes import link_series
 from .filename_parser import normalize_imdb_id, parse_filename
 from .models import MediaFile, MediaFolder
 
@@ -460,10 +461,14 @@ def _fill(record, found, group):
     record.file_size_bytes = found.size
     record.relative_path = found.path
     record.missing_since = None
-    if group.kind == "series":
+    if group.kind == "series" and not record.episode_by_hand:
+        before = (record.season_number, record.episode_number)
         record.season_number = found.season
         record.episode_number = found.episode
         record.last_episode_number = found.last_episode
+        # Renamed to another number: tie it again.
+        if before[1] is not None and before != (found.season, found.episode):
+            record.episode = None
     parsed = parse_filename(found.name)
     for name in ("quality", "source", "codec"):
         if not getattr(record, name):
@@ -472,10 +477,22 @@ def _fill(record, found, group):
         record.is_multi_part, record.part_number = True, parsed["part_number"]
 
 
+def reread_numbers(record, kind):
+    """Set the file's season and episode from its path again."""
+    parts = (record.relative_path or "").split("/")
+    season = episode = last = None
+    if kind == "series" and len(parts) > 1:
+        season, episode, last = parse_episode(os.path.splitext(parts[-1])[0], parts[1:-1])
+    record.season_number = season
+    record.episode_number = episode
+    record.last_episode_number = last
+
+
 def _link(row):
     """A folder whose files all belong to one title is linked to it."""
     if row.media_item_id:
         row.files.filter(media_item=None).update(media_item=row.media_item_id)
+        link_series(row.media_item)
         return
     items = set(row.files.exclude(media_item=None).values_list("media_item", flat=True))
     if len(items) != 1:
@@ -485,6 +502,7 @@ def _link(row):
     row.imdb_id = row.media_item.imdb_id
     row.save(update_fields=["media_item", "state", "imdb_id", "updated_at"])
     row.files.filter(media_item=None).update(media_item=row.media_item_id)
+    link_series(row.media_item)
 
 
 @transaction.atomic

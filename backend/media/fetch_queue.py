@@ -10,9 +10,11 @@ import logging
 from django.db import transaction
 
 from . import match_queue
+from .episodes import covered_keys, link_series, prune
 from .imdb import adapter
 from .imdb_client import get_title_details
 from .ingest import _new_entry, _write_selection
+from .library_scan import reread_numbers
 from .models import MediaFolder, MediaItem
 
 log = logging.getLogger(__name__)
@@ -72,6 +74,7 @@ def _fetch(imdb_id, refresh):
             item = MediaItem.objects.get(imdb_id=imdb_id)
             for folder in waiting:
                 match_queue._set_match(folder, imdb_id)
+            link_series(item)  # a refresh may have added seasons
             folders = MediaFolder.objects.filter(media_item=item)
             note = f"{INCOMPLETE}: {incomplete.partition(': ')[2]}"[:500] if incomplete else ""
             folders.update(last_error=note)
@@ -139,7 +142,16 @@ def unlink(folder):
     """A wrong match: back to review. The title stays in the catalog."""
     if not folder.media_item_id:
         raise match_queue.MatchError("This folder is not linked to a title.")
-    folder.files.filter(media_item=folder.media_item_id).update(media_item=None, episode=None)
+    item = folder.media_item
+    files = list(folder.files.filter(media_item=item).select_related("episode__season"))
+    used = covered_keys(files)
+    for file in files:
+        if file.episode_by_hand:  # chosen for the wrong title
+            file.episode_by_hand = False
+            reread_numbers(file, folder.kind)
+        file.media_item, file.episode = None, None
+        file.save()
+    prune(item, used)
     folder.media_item = None
     folder.state = "review"
     folder.imdb_id = ""

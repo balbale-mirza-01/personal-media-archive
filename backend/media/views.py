@@ -3,6 +3,7 @@ import re
 from datetime import date
 
 from django.contrib.auth import authenticate
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -11,8 +12,9 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from . import drives, fetch_queue, library_scan, match_queue, volumes
+from . import drives, episodes, fetch_queue, library_scan, match_queue, volumes
 from .bulk_match import bulk_match_lines
+from .episodes import link_series
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
@@ -26,6 +28,7 @@ from .serializers import (
     BulkImportSerializer,
     GenreSerializer,
     HardDriveSerializer,
+    MediaFileSerializer,
     MediaItemSerializer,
     PersonSerializer,
     SeasonSerializer,
@@ -409,6 +412,7 @@ class SeasonViewSet(viewsets.ModelViewSet):
                     f"IMDb listed no episodes for season {season.season_number}; "
                     "it is not marked as loaded")
             _fill_season_year(season)
+            link_series(item)
             recompute_season(season)
             # New episodes start unwatched: only derive the series status when
             # something is watched, so a status set by hand is not reset.
@@ -420,6 +424,7 @@ class SeasonViewSet(viewsets.ModelViewSet):
         return Response({
             "season": SeasonSerializer(season).data,
             "series": _series_summary(item),
+            "files": MediaFileSerializer(item.files.all(), many=True).data,
             "created": created,
             "updated": updated,
             "warnings": warnings,
@@ -518,12 +523,42 @@ class MediaItemViewSet(viewsets.ModelViewSet):
             if listing["episode_total"] is not None:
                 item.episodes_total = listing["episode_total"]
                 item.save(update_fields=["episodes_total", "updated_at"])
+            link_series(item)
         item = self.get_queryset().get(pk=item.pk)
         return Response({
             "created": created,
             "series": self.get_serializer(item).data,
             "warnings": listing["warnings"],
         })
+
+    @action(detail=True, methods=["post"], url_path="assign-file")
+    def assign_file(self, request, pk=None):
+        """Choose a series file's episode by hand, or remove the choice.
+
+        ``{file, season, episode, last_episode?}`` or ``{file, clear: true}``.
+        """
+        item = self.get_object()
+        if item.media_type != "series":
+            return _bad_request("Only series have episodes")
+        data = request.data
+        try:
+            file = item.files.get(pk=int(data.get("file")))
+            if not data.get("clear"):
+                season = item.seasons.get(pk=int(data.get("season")))
+                first = int(data.get("episode"))
+                last = data.get("last_episode")
+                last = None if last in (None, "") else int(last)
+        except (TypeError, ValueError, ObjectDoesNotExist):
+            return _bad_request("Choose a file, a season and an episode number of this series")
+        try:
+            if data.get("clear"):
+                episodes.unassign(file)
+            else:
+                episodes.assign(file, season, first, last)
+        except episodes.AssignError as exc:
+            return _bad_request(str(exc))
+        item = self.get_queryset().get(pk=item.pk)
+        return Response(self.get_serializer(item).data)
 
     @action(detail=False, methods=["post"], url_path="bulk-delete")
     def bulk_delete(self, request):

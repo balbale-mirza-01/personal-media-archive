@@ -347,6 +347,8 @@ class MediaFile(TimestampedModel):
     season_number = models.PositiveIntegerField(null=True, blank=True)
     episode_number = models.PositiveIntegerField(null=True, blank=True)
     last_episode_number = models.PositiveIntegerField(null=True, blank=True)
+    # Set when the user chose (or removed) the episode: nothing redoes it.
+    episode_by_hand = models.BooleanField(default=False)
     missing_since = models.DateTimeField(null=True, blank=True)
 
     class Meta:

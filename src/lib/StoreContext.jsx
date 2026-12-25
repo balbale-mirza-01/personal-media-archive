@@ -26,6 +26,7 @@ import {
 } from "@/api/endpoints";
 import {
   mediaFromApi,
+  fileFromApi,
   seasonFromApi,
   mediaToApi,
   mediaPatchToApi,
@@ -390,6 +391,7 @@ export function StoreProvider({ children }) {
         m.watch_status = data.series.watch_status;
         m.imdb_rating = data.series.imdb_rating;
         m.episodes_total = data.series.episodes_total;
+        if (data.files) m.files = data.files.map(fileFromApi);
         return d;
       });
       return {
@@ -397,6 +399,19 @@ export function StoreProvider({ children }) {
         updated: data.updated,
         warnings: data.warnings || [],
       };
+    },
+    [update],
+  );
+
+  const assignEpisodeFile = useCallback(
+    async (mediaId, payload) => {
+      assertWritable();
+      const fresh = mediaFromApi(await seriesApi.assignFile(mediaId, payload));
+      update((d) => {
+        const i = d.media.findIndex((m) => m.id === String(mediaId));
+        if (i >= 0) d.media[i] = fresh;
+        return d;
+      });
     },
     [update],
   );
@@ -740,6 +755,7 @@ export function StoreProvider({ children }) {
     setEpisodeStatus,
     refreshSeasons,
     fetchSeasonEpisodes,
+    assignEpisodeFile,
     toggleWatch,
     setWatchlist,
     addGenre,

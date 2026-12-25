@@ -217,3 +217,17 @@ class ScanTests(TestCase):
         self.assertEqual(self.client.delete(
             f"/api/hard-drives/{self.drive.id}/").status_code, 204)
         self.assertEqual((MediaFile.objects.count(), MediaFolder.objects.count()), (0, 0))
+
+    def test_added_files_are_tied(self):
+        """M7: files added to a linked folder are tied to episodes."""
+        item = MediaItem.objects.create(
+            imdb_id="tt0000001", title_en="Show", media_type="series")
+        season = item.seasons.create(season_number=1, title="Season 1")
+        self.call("add", paths=[SHOW])
+        folder = MediaFolder.objects.get()
+        folder.media_item, folder.state = item, "linked"
+        folder.save()
+        self.write(f"{SHOW}/S01/Show.S01E03.mkv", 203)
+        self.call("add", paths=[SHOW])
+        self.assertEqual(sorted(season.episodes.values_list("episode_number", flat=True)),
+                         [1, 2, 3])

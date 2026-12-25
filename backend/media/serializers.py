@@ -164,8 +164,10 @@ class MediaFileSerializer(serializers.ModelSerializer):
             "id", "file_path", "file_name", "file_size_bytes", "quality",
             "source", "codec", "version_tag", "is_multi_part", "part_number",
             "hard_drive_id", "episode", "missing_since",
+            "season_number", "episode_number", "last_episode_number",
         ]
-        read_only_fields = ["missing_since"]  # set by the drive scan
+        read_only_fields = [  # set by the drive scan and by assign-file
+            "missing_since", "season_number", "episode_number", "last_episode_number"]
 
 
 class MediaItemSerializer(serializers.ModelSerializer):

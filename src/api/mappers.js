@@ -213,7 +213,7 @@ function numberOrNull(v) {
 
 // ---------- MediaFile ----------
 
-function fileFromApi(f) {
+export function fileFromApi(f) {
   return {
     id: String(f.id),
     file_path: f.file_path || "",
@@ -228,6 +228,9 @@ function fileFromApi(f) {
     hard_drive_id: f.hard_drive_id != null ? String(f.hard_drive_id) : null,
     episode_id: f.episode != null ? String(f.episode) : null,
     missing_since: f.missing_since || null,
+    season_number: f.season_number ?? null,
+    episode_number: f.episode_number ?? null,
+    last_episode_number: f.last_episode_number ?? null,
   };
 }
 

@@ -10,6 +10,8 @@ import {
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
+import { Badge, HardDriveBadge } from "@/components/Badge";
+import { isOnDisk, mapEpisodeFiles } from "@/lib/episodeFiles";
 
 export function SeriesTree({ media, fetcher }) {
   const { mode } = useStore();
@@ -20,12 +22,18 @@ export function SeriesTree({ media, fetcher }) {
   });
 
   const toggle = (id) => setOpenSeasons((p) => ({ ...p, [id]: !p[id] }));
+  const { byEpisode } = mapEpisodeFiles(media);
+  const hasFiles = (media.files || []).length > 0;
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
       {(media.seasons || []).map((season) => {
         const sProg = seasonProgress(season);
         const open = openSeasons[season.id];
+        const counted = (season.episodes || []).filter((e) => !isUnaired(e));
+        const onDisk = counted.filter((e) =>
+          isOnDisk(byEpisode.get(e.id)),
+        ).length;
         return (
           <div key={season.id} className="border-b border-border last:border-0">
             <div className="flex items-center hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
@@ -38,13 +46,20 @@ export function SeriesTree({ media, fetcher }) {
                 ) : (
                   <ChevronRight className="h-4 w-4 text-slate-400" />
                 )}
-                <span className="font-medium text-foreground">
+                <span className="whitespace-nowrap font-medium text-foreground">
                   {season.title}
                 </span>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {season.year}
                 </span>
                 <div className="ml-auto flex items-center gap-3">
+                  {hasFiles && (
+                    <span className="whitespace-nowrap text-xs font-medium text-blue-600 dark:text-blue-400">
+                      {season.episodes_synced_at
+                        ? `${onDisk} of ${counted.length} on disk`
+                        : `${onDisk} on disk`}
+                    </span>
+                  )}
                   {sProg.avgRating && (
                     <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                       <Star className="h-3 w-3 fill-amber-400 text-amber-400" />{" "}
@@ -80,7 +95,13 @@ export function SeriesTree({ media, fetcher }) {
                   </p>
                 )}
                 {(season.episodes || []).map((ep) => (
-                  <EpisodeRow key={ep.id} mediaId={media.id} episode={ep} />
+                  <EpisodeRow
+                    key={ep.id}
+                    mediaId={media.id}
+                    episode={ep}
+                    files={byEpisode.get(ep.id)}
+                    hasFiles={hasFiles}
+                  />
                 ))}
               </div>
             )}
@@ -132,7 +153,29 @@ function SeasonFetch({ season, fetcher, offline }) {
 
 const compact = new Intl.NumberFormat("en", { notation: "compact" });
 
-function EpisodeRow({ mediaId, episode }) {
+function EpisodeFiles({ files, hasFiles, unaired }) {
+  const { db } = useStore();
+  if (!files) {
+    if (!hasFiles || unaired) return null;
+    return (
+      <span className="text-xs text-slate-400 dark:text-slate-500">
+        Not on disk
+      </span>
+    );
+  }
+  // Drives holding it; a drive where it is only missing is not listed.
+  const present = files.filter((f) => !f.missing_since);
+  const drives = db.hardDrives.filter((h) =>
+    present.some((f) => f.hard_drive_id === h.id),
+  );
+  if (!present.length) return <Badge tone="rose">Missing</Badge>;
+  if (!drives.length) return <Badge tone="blue">On disk</Badge>;
+  return drives.map((h) => (
+    <HardDriveBadge key={h.id} label={h.label} id={h.id} />
+  ));
+}
+
+function EpisodeRow({ mediaId, episode, files, hasFiles }) {
   const { setEpisodeStatus } = useStore();
   const { ro } = useReadOnly();
   const unaired = isUnaired(episode);
@@ -166,6 +209,7 @@ function EpisodeRow({ mediaId, episode }) {
       <span className="text-sm text-foreground flex-1 truncate">
         {episode.title}
       </span>
+      <EpisodeFiles files={files} hasFiles={hasFiles} unaired={unaired} />
       {unaired && (
         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
           Un-aired, no file expected

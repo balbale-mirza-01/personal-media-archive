@@ -13,6 +13,7 @@ import re
 from django.db import transaction
 from django.db.models import Q
 
+from .episodes import link_series
 from .filename_parser import normalize_imdb_id
 from .imdb import adapter
 from .imdb_client import search_titles
@@ -130,6 +131,7 @@ def _set_match(folder, imdb_id):
     folder.save(update_fields=["imdb_id", "last_error", "media_item", "state", "updated_at"])
     if item:
         folder.files.filter(media_item=None).update(media_item=item)
+        link_series(item)
 
 
 def _scope(drive_id):
