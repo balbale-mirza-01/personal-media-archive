@@ -409,3 +409,210 @@ class RenameTests(TestCase):
         response = self.client.get("/api/rename/", {"drive": self.drive.id},
                                    HTTP_X_FORWARDED_FOR="192.168.1.20")
         self.assertEqual(response.status_code, 403)
+
+
+class FlatSeriesTests(TestCase):
+    """Episode files lying directly in a series folder (plan A3)."""
+
+    FLAT = "Series/With Love"
+    NEW = "With Love (2021-2023) [TV14,7.0,Drama] tt1111111"
+    VIDEO = "With.Love.S02E04.720p-GRP.mkv"
+    SUBS = ["With_Love_-_S01E01_(2021).eng.srt", "With_Love_-_S01E02_(2021).eng.srt",
+            "With_Love_-_S02E04_(2021).eng.srt"]
+
+    write = RenameTests.write
+    link = RenameTests.link
+    tree = RenameTests.tree
+    paths = RenameTests.paths
+    preview = RenameTests.preview
+    rows = RenameTests.rows
+    apply = RenameTests.apply
+    undo = RenameTests.undo
+    add = RenameTests.add
+    assert_records_match_disk = RenameTests.assert_records_match_disk
+
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(User.objects.create_user("u", password="p"))
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.root = self.tmp / "disk"
+        for name in [self.VIDEO, "With.Love.S02E04.720p-GRP.nfo", "Info.NFO", *self.SUBS]:
+            self.write(f"{self.FLAT}/{name}")
+        listing = self.tmp / "volumes.json"
+        listing.write_text(json.dumps(
+            [{"root": str(self.root), "serial": "AAAA0001", "label": "HDD1"}]))
+        env = mock.patch.dict(os.environ, {"MEDIA_FAKE_VOLUMES": str(listing)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.drive = HardDrive.objects.create(label="HDD1", volume_serial="AAAA0001")
+        self.add(self.FLAT)
+        self.show = self.link(self.FLAT, title(
+            media_type="series", title_en="With Love", year=2021, end_year=2023,
+            mpa_rating="TV-14", imdb_rating=7.0, imdb_id="tt1111111",
+            imdb_genres={"genres": ["Drama"]}))
+        self.before = self.tree()
+        self.records = self.paths()
+
+    def only(self, **params):
+        (row,) = self.preview(**params)["rows"]
+        return row
+
+    def test_files_go_into_their_seasons_and_undo_restores(self):
+        row = self.only()
+        self.assertEqual(row["create"], ["S01", "S02"])
+        self.assertEqual(self.tree(), self.before)
+        done = self.apply([row])
+        self.assertTrue(done["results"][0]["ok"], done)
+        base = f"Series/{self.NEW}"
+        self.assertEqual(self.tree(), sorted([
+            "Series/", f"{base}/", f"{base}/Info.NFO", f"{base}/S01/", f"{base}/S02/",
+            f"{base}/S01/{self.SUBS[0]}", f"{base}/S01/{self.SUBS[1]}",
+            f"{base}/S02/{self.SUBS[2]}", f"{base}/S02/{self.VIDEO}",
+            f"{base}/S02/With.Love.S02E04.720p-GRP.nfo"]))
+        self.assert_records_match_disk()
+        self.assertEqual(self.preview()["rows"], [])
+        scan = self.client.post(f"/api/hard-drives/{self.drive.id}/scan/").data
+        self.assertEqual((scan["summary"]["new"], scan["summary"]["missing"]), (0, 0))
+
+        self.assertEqual(self.undo(done["batch"])["errors"], [])
+        self.assertEqual(self.tree(), self.before)
+        self.assertEqual(self.paths(), self.records)
+        self.show.refresh_from_db()
+        self.assertEqual(self.show.relative_path, self.FLAT)
+
+    def test_a_folder_already_standard_still_gets_its_seasons(self):
+        base = f"Series/{self.NEW}"
+        os.rename(self.root / self.FLAT, self.root / base)
+        self.show.relative_path = base
+        self.show.save()
+        for record in MediaFile.objects.all():
+            record.relative_path = f"{base}/{record.file_name}"
+            record.save()
+        row = self.only()
+        self.assertEqual((row["status"], row["new_name"], len(row["moves"])),
+                         ("ready", self.NEW, 5))
+        self.assertTrue(self.apply([row])["results"][0]["ok"])
+        self.assert_records_match_disk()
+
+    def test_an_existing_season_folder_is_used_and_nothing_overwritten(self):
+        self.write(f"{self.FLAT}/Season 2/With.Love.S02E01.mkv")
+        self.write(f"{self.FLAT}/Season 2/{self.SUBS[2]}")
+        self.add(self.FLAT)
+        row = self.only()
+        self.assertEqual(row["create"], ["S01"])
+        self.assertIn("already has that name", " ".join(row["warnings"]))
+        self.assertTrue(self.apply([row])["results"][0]["ok"])
+        base = self.root / "Series" / self.NEW
+        self.assertTrue((base / "S02" / self.VIDEO).is_file())
+        self.assertEqual((base / self.SUBS[2]).read_text(), f"{self.FLAT}/{self.SUBS[2]}")
+        self.assertEqual((base / "S02" / self.SUBS[2]).read_text(),
+                         f"{self.FLAT}/Season 2/{self.SUBS[2]}")
+        self.assert_records_match_disk()
+
+    def test_files_without_a_season_stay_and_are_listed(self):
+        self.write(f"{self.FLAT}/Trailer of the year.mkv")
+        self.add(self.FLAT)
+        row = self.only()
+        self.assertIn("Trailer of the year.mkv", " ".join(row["warnings"]))
+        done = self.apply([row])
+        left = self.only()
+        self.assertEqual((left["status"], left["reason"]),
+                         ("blocked", "Move these files by hand."))
+        self.undo(done["batch"])
+        self.assertIn(f"{self.FLAT}/Trailer of the year.mkv", self.tree())
+
+    def test_a_season_folder_name_with_other_seasons_files(self):
+        base = "Series/With.Love.S01.720p"
+        for name in ["With.Love.S01E01.mkv", "With.Love.S02E01.mkv"]:
+            self.write(f"{base}/{name}")
+        self.add(base)
+        self.link(base, MediaItem(media_type="series", title_en="Other", year=2020,
+                                  imdb_id="tt2222222",
+                                  imdb_genres={"genres": ["Drama"]}))
+        row = self.rows()[base]
+        self.assertEqual((row["wrap"], row["create"]), ("", ["S01", "S02"]))
+
+    def test_a_locked_file_puts_the_whole_title_back(self):
+        row, real = self.only(), os.rename
+
+        def locked(source, target):
+            if source.endswith(self.VIDEO) and "S02" in target:
+                raise PermissionError(13, "in use")
+            real(source, target)
+
+        with mock.patch("media.rename.os.rename", locked):
+            done = self.apply([row])
+        self.assertFalse(done["results"][0]["ok"])
+        self.assertEqual(self.tree(), self.before)
+        self.assertEqual(self.paths(), self.records)
+
+    def test_undo_leaves_a_season_folder_that_got_new_files(self):
+        done = self.apply([self.only()])
+        self.write(f"Series/{self.NEW}/S02/new.mkv")
+        result = self.undo(done["batch"])
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn(f"{self.FLAT}/{self.VIDEO}", self.tree())
+        self.assertIn(f"{self.FLAT}/S02/new.mkv", self.tree())
+        self.assert_records_match_disk()
+
+    def test_interrupted_between_moves(self):
+        row, real, calls = self.only(), os.rename, []
+
+        def crash(source, target):
+            if len(calls) == 2:
+                raise KeyboardInterrupt
+            calls.append(source)
+            real(source, target)
+
+        with mock.patch("media.rename.os.rename", crash):
+            with self.assertRaises(KeyboardInterrupt):
+                rename.apply(self.drive, [(row["folder"], row["token"])])
+        batch = str(FileOperation.objects.first().batch_id)
+        self.assertEqual(len(self.only()["moves"]), 3)
+        self.assertEqual(self.undo(batch)["errors"], [])
+        self.assertEqual(self.tree(), self.before)
+
+    def moves(self, path=None):
+        rows = self.rows()
+        return {m["file"]: m["to"] for m in rows[path or self.FLAT]["moves"]}
+
+    def test_the_folder_name_gives_no_season_to_a_file(self):
+        base = "Series/Love.S01-S03.Complete"
+        for name in ["Love.S02E01.mkv", "Cast reunion.mkv", "eng.srt", "Love Season 3 ep.srt"]:
+            self.write(f"{base}/{name}")
+        self.add(base)
+        self.link(base, MediaItem(media_type="series", title_en="Love", year=2016,
+                                  imdb_id="tt3333333",
+                                  imdb_genres={"genres": ["Drama"]}))
+        self.assertEqual(self.moves(base), {
+            "Love.S02E01.mkv": "S02", "Love Season 3 ep.srt": "S03"})
+
+    def test_subtitles_stay_with_a_video_that_stays(self):
+        self.write(f"{self.FLAT}/With.Love.S02E05.m4v")
+        self.write(f"{self.FLAT}/With.Love.S02E05.srt")
+        self.write(f"{self.FLAT}/{self.VIDEO[:-4]}_en.srt")
+        self.write(f"{self.FLAT}/S02/{self.VIDEO}")
+        self.add(self.FLAT)
+        moves = self.moves()
+        self.assertNotIn("With.Love.S02E05.srt", moves)
+        self.assertNotIn(f"{self.VIDEO[:-4]}_en.srt", moves)
+
+    def test_a_deleted_file_does_not_stop_the_undo(self):
+        done = self.apply([self.only()])
+        (self.root / "Series" / self.NEW / "S02" / "With.Love.S02E04.720p-GRP.nfo").unlink()
+        result = self.undo(done["batch"])
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn(f"{self.FLAT}/{self.VIDEO}", self.tree())
+        self.assert_records_match_disk()
+
+    def test_a_left_over_season_folder_does_not_block_older_batches(self):
+        first = self.apply([self.only()])
+        base = f"Series/{self.NEW}"
+        self.write(f"{base}/With.Love.S03E01.mkv")
+        self.add(base)
+        second = self.apply([self.only()])
+        self.write(f"{base}/S03/other.txt")
+        self.undo(second["batch"])
+        self.assertNotIn("newer batch", " ".join(self.undo(first["batch"])["errors"]))
+        self.assertIn(f"{self.FLAT}/{self.VIDEO}", self.tree())

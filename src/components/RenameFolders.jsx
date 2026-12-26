@@ -85,7 +85,7 @@ export function RenameFolders() {
     const wanted = ready.filter((r) => ticked.has(r.folder));
     if (
       !confirm(
-        `Rename ${plural(wanted.length, "folder")} on the drive? Stop seeding these in any torrent client first.`,
+        `Apply the changes shown for ${plural(wanted.length, "folder")}? Stop seeding these in any torrent client first.`,
       )
     )
       return;
@@ -99,7 +99,7 @@ export function RenameFolders() {
       const bad = result.results.filter((r) => !r.ok);
       setFailed(bad.map((r) => ({ ...r, name: byId.get(r.folder) })));
       setMessage(
-        `${plural(result.results.length - bad.length, "folder")} renamed, ${bad.length} failed.`,
+        `${plural(result.results.length - bad.length, "folder")} changed, ${bad.length} failed.`,
       );
       await load();
       await loadHistory();
@@ -108,7 +108,7 @@ export function RenameFolders() {
   };
 
   const undo = (batch) => {
-    if (!confirm("Put these folders back to their old names?")) return;
+    if (!confirm("Put these folders and files back as they were?")) return;
     run(async () => {
       const result = await renameApi.undo(batch);
       setMessage(`${plural(result.undone, "change")} undone.`);
@@ -176,7 +176,7 @@ export function RenameFolders() {
       {plan && (
         <>
           <p className={muted}>
-            {plural(ready.length, "folder")} can be renamed,{" "}
+            {plural(ready.length, "folder")} can be changed,{" "}
             {rows.length - ready.length} blocked. {plan.standard} already
             standard
             {plan.loose > 0 &&
@@ -203,7 +203,7 @@ export function RenameFolders() {
                 disabled={busy || !ticked.size}
                 onClick={apply}
               >
-                Rename {plural(ticked.size, "folder")}
+                Apply to {plural(ticked.size, "folder")}
               </button>
             </div>
           )}
@@ -237,7 +237,7 @@ function Row({ row, ticked, disabled, onToggle }) {
     <div className="flex gap-3 rounded-xl border border-border bg-card p-4">
       <input
         type="checkbox"
-        aria-label={`Rename ${row.old_name}`}
+        aria-label={`Change ${row.old_name}`}
         checked={ticked}
         disabled={disabled || !ready}
         onChange={onToggle}
@@ -272,6 +272,23 @@ function Row({ row, ticked, disabled, onToggle }) {
               Season folder: {s.from} → {s.to}
             </p>
           ))}
+        {ready &&
+          [...new Set(row.moves.map((m) => m.to))].sort().map((season) => {
+            const files = row.moves.filter((m) => m.to === season);
+            return (
+              <details key={season} className={muted}>
+                <summary className="cursor-pointer">
+                  Move {plural(files.length, "file")} into {season}
+                  {row.create.includes(season) && " (new folder)"}
+                </summary>
+                {files.map((m) => (
+                  <p key={m.file} className="break-all pl-4 font-mono">
+                    {m.file}
+                  </p>
+                ))}
+              </details>
+            );
+          })}
         {ready && row.dropped.length > 0 && (
           <p className="text-xs text-amber-700 dark:text-amber-400">
             Left out to keep the path short enough: {row.dropped.join(", ")}

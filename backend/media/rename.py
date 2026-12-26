@@ -2,7 +2,9 @@
 
 Rules for touching the disk:
 
-* only folders are renamed; no file is renamed, deleted or overwritten;
+* folders are renamed; episode files lying directly in a series folder (and
+  their subtitles) are moved into season folders; no file is renamed, deleted
+  or overwritten;
 * only paths under a registered drive's "Movies" and "Series" folders;
 * every change is journalled in ``FileOperation`` before it is made, so it can
   be undone, and an interrupted one is sorted out from what is on the disk;
@@ -15,13 +17,16 @@ import threading
 import uuid
 
 from django.db import transaction
+from django.db.models import Q
 
 from . import naming
-from .library_scan import _long, library_path, parse_season_folder, read_disk
+from .library_scan import (
+    OTHER_VIDEO, _long, library_path, parse_episode, parse_season_folder, read_disk)
 from .models import FileOperation, MediaFile, MediaFolder
 
 MAX_PATH = 259
 MAX_NAME = 255
+SUBTITLES = {".srt", ".ass", ".ssa", ".sub", ".idx", ".vtt", ".sup", ".smi"}
 
 _lock = threading.Lock()  # one batch or undo at a time
 
@@ -70,7 +75,7 @@ def _move(root, source, target):
     os.rename(_disk(root, source), _disk(root, target))
 
 
-def _longest_tail(root, rel, seasons, wrap):
+def _longest_tail(root, rel, seasons, wrap, moves):
     """Length of the longest path below the folder, as it will be afterwards."""
     base = _disk(root, rel)
     longest = 0
@@ -80,6 +85,8 @@ def _longest_tail(root, rel, seasons, wrap):
         for name in [*dirs, *files]:
             tail = [*parts, name]
             tail[0] = seasons.get(tail[0], tail[0])
+            if len(tail) == 1 and name in moves:
+                tail.insert(0, moves[name])
             if wrap:
                 tail.insert(0, wrap)
             longest = max(longest, sum(len(p) + 1 for p in tail))
@@ -100,9 +107,10 @@ def _would_clash(paths, moves):
     ``paths`` {pk: path} is changed along the way.
     """
     for source, target in moves:
-        prefix = source.casefold() + "/"
+        low = source.casefold()
         moved = {pk: target + path[len(source):]
-                 for pk, path in paths.items() if path.casefold().startswith(prefix)}
+                 for pk, path in paths.items()
+                 if path.casefold() == low or path.casefold().startswith(low + "/")}
         held = {path.casefold() for pk, path in paths.items() if pk not in moved}
         if any(path.casefold() in held for path in moved.values()):
             return True
@@ -128,12 +136,8 @@ def _seasons(group):
     numbered = {name: n for name, n in subs.items() if n is not None}
     own = parse_season_folder(group.name)
     if own is not None and direct and not numbered:
-        other = sorted({f.season for f in direct if f.season not in (None, own)})
-        if other:
-            return {}, "", [
-                f"The folder says season {own} but has files of season {other[0]}; "
-                "they are not moved into a season folder."]
-        return {}, f"S{own:02d}", []
+        if all(f.season in (None, own) for f in direct):
+            return {}, f"S{own:02d}", []
     existing = {p.split("/")[2].casefold() for p in (f.path for f in group.files)
                 if p.count("/") > 2}
     renames, warnings = {}, []
@@ -150,10 +154,104 @@ def _seasons(group):
     return renames, "", warnings
 
 
+def _named_season(stem):
+    """The season a file's own name gives, never one taken from its folder."""
+    season = parse_episode(stem, [])[0]
+    return parse_season_folder(stem) if season is None else season
+
+
+def _flat(root, group, renames):
+    """Where the files lying directly in a series folder have to go.
+
+    Returns ({file name: "S0n"}, names of the folders to create, warnings,
+    True when a video or subtitle has to stay). The season comes from the
+    file's own name; a file named after an episode's video goes with it.
+    """
+    files, folders = [], []
+    for name in sorted(_listing(root, group.path), key=str.casefold):
+        if name.startswith((".", "$")):
+            continue
+        full = _disk(root, f"{group.path}/{name}")
+        if os.path.isdir(full):
+            folders.append(name)
+        elif os.path.isfile(full):
+            files.append(name)
+    videos = {f.path.split("/")[2] for f in group.files if f.path.count("/") == 2}
+    moves, create, warnings, unread = {}, [], [], []
+    existing = {renames.get(d, d).casefold(): (d, renames.get(d, d)) for d in folders}
+    taken = {n.casefold() for n in files}
+
+    def place(name, season):
+        """Plan one move; False (with a warning) when it cannot be made."""
+        target = f"S{season:02d}"
+        if target.casefold() in existing:
+            now, target = existing[target.casefold()]
+            if name.casefold() in {
+                    n.casefold() for n in _listing(root, f"{group.path}/{now}")}:
+                warnings.append(f'"{name}" stays: {target} already has that name.')
+                return False
+        elif target.casefold() in taken:
+            warnings.append(f'"{name}" stays: a file is called {target}.')
+            return False
+        else:
+            other = [d for d in folders if parse_season_folder(d) == season]
+            if other:
+                warnings.append(
+                    f'"{name}" stays: season {season} is in "{other[0]}".')
+                return False
+            if target not in create:
+                create.append(target)
+        moves[name] = target
+        return True
+
+    stuck = False
+    stems = {}  # video stem (casefolded) -> season folder, or None if it stays
+    for name in [n for n in files if n in videos]:
+        stem = os.path.splitext(name)[0]
+        season = _named_season(stem)
+        if season is None:
+            unread.append(name)
+        elif not place(name, season):
+            stuck = True
+        stems[stem.casefold()] = moves.get(name)
+    # Videos of a type the scan does not take stay, and so do their subtitles.
+    for name in files:
+        stem, ext = os.path.splitext(name)
+        if name not in videos and ext.lower() in OTHER_VIDEO:
+            stems.setdefault(stem.casefold(), None)
+
+    for name in [n for n in files if n not in videos]:
+        stem, ext = os.path.splitext(name)
+        if ext.lower() in OTHER_VIDEO:
+            continue
+        low = stem.casefold()
+        owners = [s for s in stems if low == s or (
+            low.startswith(s) and low[len(s)] in "._- ")]
+        subtitle = ext.lower() in SUBTITLES
+        if owners:
+            target = stems[max(owners, key=len)]
+            if target and not place(name, int(target[1:])):
+                stuck = True
+        elif subtitle:
+            season = _named_season(stem)
+            if season is None:
+                unread.append(name)
+            elif not place(name, season):
+                stuck = True
+
+    if unread:
+        shown = ", ".join(unread[:5]) + (
+            f" and {len(unread) - 5} more" if len(unread) > 5 else "")
+        warnings.append(f"Stays, no season in the name: {shown}")
+    create = sorted(set(create) & set(moves.values()))
+    return moves, create, warnings, bool(stuck or unread)
+
+
 def _token(row):
     """What the preview showed; apply does nothing that differs from it."""
     seasons = ",".join(f"{s['from']}>{s['to']}" for s in row["seasons"])
-    return f"{row['new_name']}|{row['wrap']}|{seasons}"
+    moves = ",".join(f"{m['file']}>{m['to']}" for m in row["moves"])
+    return f"{row['new_name']}|{row['wrap']}|{seasons}|{moves}"
 
 
 def _row(drive, root, folder, group, update):
@@ -165,7 +263,8 @@ def _row(drive, root, folder, group, update):
         "folder": folder.pk, "kind": folder.kind, "path": path,
         "old_name": name, "new_name": "", "title": item.title_en,
         "title_id": str(item.pk), "status": "blocked", "reason": "",
-        "warnings": [], "seasons": [], "wrap": "", "dropped": [], "token": "",
+        "warnings": [], "seasons": [], "wrap": "", "moves": [], "create": [],
+        "dropped": [], "token": "",
     }
 
     def blocked(reason):
@@ -181,9 +280,13 @@ def _row(drive, root, folder, group, update):
         if _taken(root, f"{path}/{old}", f"{path}/{new}"):
             del renames[old]
             row["warnings"].append(f'"{old}" stays: "{new}" already exists.')
+    moves, create, stays = {}, [], False
+    if folder.kind == "series" and not wrap:
+        moves, create, notes, stays = _flat(root, group, renames)
+        row["warnings"] += notes
     keep = standard and not update and not wrap
-    if keep and not renames:
-        return None
+    if keep and not renames and not moves:
+        return blocked("Move these files by hand.") if stays else None
     if not item.imdb_id:
         return blocked("The title has no IMDb id.")
     if not keep:
@@ -207,7 +310,7 @@ def _row(drive, root, folder, group, update):
     if on_disk - known or expected - on_disk:
         return blocked("Changed since the last scan. Scan and add it again.")
 
-    tail = _longest_tail(root, path, renames, wrap)
+    tail = _longest_tail(root, path, renames, wrap, moves)
     base = len(os.path.join(root, top)) + 1
 
     def fits(candidate):
@@ -224,14 +327,16 @@ def _row(drive, root, folder, group, update):
     row["new_name"] = new_name
     row["seasons"] = [{"from": a, "to": b} for a, b in renames.items()]
     row["wrap"] = wrap
-    if new_name == name and not renames and not wrap:
-        return None
+    row["moves"] = [{"file": n, "to": to} for n, to in moves.items()]
+    row["create"] = create
+    if new_name == name and not renames and not wrap and not moves:
+        return blocked("Move these files by hand.") if stays else None
 
     target = f"{top}/{new_name}"
     if _taken(root, path, target) or (wrap and target.casefold() == path.casefold()):
         return blocked("A folder or file with the new name already exists.")
-    moves = [(source, to) for kind, source, to in _steps(row) if kind != "mkdir"]
-    if _would_clash(_record_paths(drive), moves):
+    changes = [(source, to) for kind, source, to in _steps(row) if kind != "mkdir"]
+    if _would_clash(_record_paths(drive), changes):
         return blocked("Records of other or missing files already use a new path.")
     if target.casefold() != path.casefold():
         clash = MediaFolder.objects.filter(
@@ -282,13 +387,19 @@ def preview(drive, update=False):
 
 # ---------------------------------------------------------------- database
 
+def _is_wrap(op):
+    """A "move" of a whole title folder, not of one file inside it."""
+    return op.kind == "move" and op.source.count("/") == 1
+
+
 @transaction.atomic
 def _follow(op, root, undo=False):
     """Point the records at where the folder is now, and set the status."""
     if op.kind != "mkdir":
         source, target = (op.target, op.source) if undo else (op.source, op.target)
         for record in MediaFile.objects.filter(
-                hard_drive=op.drive, relative_path__istartswith=source + "/"):
+                Q(relative_path__iexact=source)
+                | Q(relative_path__istartswith=source + "/"), hard_drive=op.drive):
             record.relative_path = target + record.relative_path[len(source):]
             record.file_path = _full(root, record.relative_path)
             record.save(update_fields=["relative_path", "file_path", "updated_at"])
@@ -296,7 +407,7 @@ def _follow(op, root, undo=False):
         if folder is not None:
             folder.refresh_from_db()
             new = None
-            if op.kind == "move":  # a season moved into its title folder
+            if _is_wrap(op):  # a season moved into its title folder
                 new = op.source if undo else op.target.rpartition("/")[0]
             elif folder.relative_path.casefold() == source.casefold():
                 new = target
@@ -335,7 +446,7 @@ def _revert(op, root):
         return
     if not _there(root, op.target):
         raise FileNotFoundError(f"{op.target} is no longer there.")
-    if op.kind == "move":
+    if _is_wrap(op):
         parent, _, name = op.target.rpartition("/")
         if _listing(root, parent) != [name]:
             raise OSError(f"{parent} now holds other things too; move them out first.")
@@ -372,10 +483,11 @@ def recover(drive, root):
         except Exception as exc:
             op.error = str(exc)
             op.save(update_fields=["error", "updated_at"])
-    # A title folder made for a season that never moved in is removed again.
+    # A folder made for files that never moved in is removed again.
     for made in FileOperation.objects.filter(drive=drive, kind="mkdir", status="done"):
         moves = FileOperation.objects.filter(
-            batch_id=made.batch_id, folder_id=made.folder_id, kind="move")
+            batch_id=made.batch_id, folder_id=made.folder_id, kind="move",
+            target__istartswith=made.source + "/")
         if not moves.filter(status__in=["done", "planned"]).exists():
             try:
                 _revert(made, root)
@@ -392,6 +504,9 @@ def _steps(row):
     new = f"{top}/{row['new_name']}"
     steps = [("rename", f"{old}/{s['from']}", f"{old}/{s['to']}")
              for s in row["seasons"]]
+    steps += [("mkdir", f"{old}/{name}", "") for name in row["create"]]
+    steps += [("move", f"{old}/{m['file']}", f"{old}/{m['to']}/{m['file']}")
+              for m in row["moves"]]
     if row["wrap"]:
         steps += [("mkdir", new, ""), ("move", old, f"{new}/{row['wrap']}")]
     elif new != old:
@@ -475,8 +590,10 @@ def undo(batch):
         for op in ops.filter(status="done").order_by("-id"):
             if op.folder_id in stuck:
                 continue
+            # A season folder an undo had to leave behind does not count.
             if op.folder_id and FileOperation.objects.filter(
-                    folder_id=op.folder_id, status="done", pk__gt=newest).exists():
+                    folder_id=op.folder_id, status="done", pk__gt=newest,
+            ).exclude(kind="mkdir").exists():
                 stuck.add(op.folder_id)
                 errors.append(f"{op.target or op.source}: undo the newer batch first.")
                 continue
@@ -486,7 +603,12 @@ def undo(batch):
             except OSError as exc:
                 op.error = _why(exc)
                 op.save(update_fields=["error", "updated_at"])
-                stuck.add(op.folder_id)
+                # A season folder that got new files is left, and a file that
+                # is gone cannot come back: the rest is still undone.
+                inside = op.source.count("/") > 1
+                gone = op.kind == "move" and isinstance(exc, FileNotFoundError)
+                if not (inside and (op.kind == "mkdir" or gone)):
+                    stuck.add(op.folder_id)
                 errors.append(f"{op.target or op.source}: {op.error}")
         return {"undone": undone, "errors": errors}
     finally:
@@ -508,4 +630,3 @@ def history(limit=20):
             "kind": op.kind, "source": op.source, "target": op.target,
             "status": op.status, "error": op.error})
     return list(batches.values())
-
