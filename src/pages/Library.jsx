@@ -14,6 +14,7 @@ import { formatFileSize } from "@/lib/store";
 import { DriveSetupDialog } from "@/components/DriveSetupDialog";
 import { DriveScan } from "@/components/DriveScan";
 import { MatchQueue } from "@/components/MatchQueue";
+import { RenameFolders } from "@/components/RenameFolders";
 import { Modal, Field } from "./Genres";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ const TABS = [
   { id: "drives", label: "Drives" },
   { id: "scan", label: "Scan" },
   { id: "queue", label: "Queue" },
+  { id: "rename", label: "Rename" },
 ];
 
 const action =
@@ -52,6 +54,7 @@ export default function Library() {
       {tab === "drives" && <Drives />}
       {tab === "scan" && <DriveScan />}
       {tab === "queue" && <MatchQueue />}
+      {tab === "rename" && <RenameFolders />}
     </div>
   );
 }

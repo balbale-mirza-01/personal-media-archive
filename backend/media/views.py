@@ -1,5 +1,6 @@
 """DRF viewsets & API views for Media KArchive."""
 import re
+import uuid
 from datetime import date
 
 from django.contrib.auth import authenticate
@@ -12,7 +13,7 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from . import drives, episodes, fetch_queue, library_scan, match_queue, volumes
+from . import drives, episodes, fetch_queue, library_scan, match_queue, rename, volumes
 from .bulk_match import bulk_match_lines
 from .episodes import link_series
 from .imdb import adapter
@@ -920,3 +921,57 @@ def snapshot(request):
         key: len(data[key]) for key in ("media", "genres", "tags", "persons", "hard_drives")
     }
     return Response(data)
+
+
+class RenameViewSet(viewsets.ViewSet):
+    """Standard folder names (M8). Everything here looks at local disks."""
+
+    permission_classes = [IsAuthenticated, IsLocalRequest]
+
+    def _drive(self, value):
+        try:
+            return HardDrive.objects.get(pk=int(value))
+        except (TypeError, ValueError, HardDrive.DoesNotExist):
+            return None
+
+    def list(self, request):
+        """Preview: ?drive=<id>&update=1 to include rating and genre changes."""
+        drive = self._drive(request.query_params.get("drive"))
+        if drive is None:
+            return _bad_request("Choose a drive")
+        try:
+            return Response(rename.preview(
+                drive, update=request.query_params.get("update") == "1"))
+        except (drives.DriveError, OSError) as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=False, methods=["post"])
+    def apply(self, request):
+        """{drive, update, rows: [{folder, token}]}, as shown in the preview."""
+        drive = self._drive(request.data.get("drive"))
+        try:
+            wanted = [(int(r["folder"]), str(r["token"])) for r in request.data["rows"]]
+        except (KeyError, TypeError, ValueError):
+            wanted = []
+        if drive is None or not wanted:
+            return _bad_request("Choose a drive and at least one folder")
+        try:
+            return Response(rename.apply(
+                drive, wanted, update=bool(request.data.get("update"))))
+        except (drives.DriveError, rename.RenameError, OSError) as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=False, methods=["get"])
+    def history(self, request):
+        return Response({"batches": rename.history()})
+
+    @action(detail=False, methods=["post"])
+    def undo(self, request):
+        try:
+            batch = uuid.UUID(str(request.data.get("batch")))
+        except ValueError:
+            return _bad_request("Choose a batch")
+        try:
+            return Response(rename.undo(batch))
+        except (drives.DriveError, rename.RenameError, OSError) as exc:
+            return _bad_request(str(exc))

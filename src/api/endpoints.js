@@ -91,6 +91,16 @@ export const driveApi = {
   add: (id, paths) => api.post(`/hard-drives/${id}/add/`, { paths }),
 };
 
+// Standard folder names; like the drive scan, this computer only.
+export const renameApi = {
+  preview: (drive, update) =>
+    api.get(`/rename/${qs({ drive, update: update ? 1 : "" })}`),
+  apply: (drive, rows, update) =>
+    api.post("/rename/apply/", { drive, rows, update }),
+  history: () => api.get("/rename/history/"),
+  undo: (batch) => api.post("/rename/undo/", { batch }),
+};
+
 export const episodeApi = {
   toggle: (id, status) =>
     api.post(`/episodes/${id}/toggle/`, status ? { watch_status: status } : {}),
