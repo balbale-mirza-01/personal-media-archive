@@ -209,7 +209,8 @@ class MergeTests(TestCase):
 
             def guard(name):
                 def call(*args, **kwargs):
-                    if str(args[0]).startswith(str(self.root)):
+                    # "in", not "startswith": Windows gets a long-path prefix.
+                    if str(self.root) in str(args[0]):
                         if len(calls) == count:
                             raise KeyboardInterrupt
                         calls.append(name)
