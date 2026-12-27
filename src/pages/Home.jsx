@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { StatusBadge, MpaBadge } from "@/components/Badge";
 import { RatingPill } from "@/components/Stars";
 import { seriesProgress } from "@/lib/store";
@@ -43,6 +44,7 @@ export default function Home() {
       total: db.media.length,
     };
   }, [db]);
+  const { readOnly } = useReadOnly();
 
   const recent = db.media.slice(0, 5);
 
@@ -57,7 +59,8 @@ export default function Home() {
     { label: "TV Series", value: stats.series, icon: Tv, tone: "violet" },
     {
       label: "Hard Drives",
-      value: `${stats.connected}/${stats.drives}`,
+      // Offline, which drives are plugged in is not known.
+      value: readOnly ? stats.drives : `${stats.connected}/${stats.drives}`,
       icon: HardDrive,
       tone: "slate",
     },

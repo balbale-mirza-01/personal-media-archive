@@ -5,6 +5,7 @@ import { SubtitleToggles } from "@/components/Subtitles";
 import { groupFiles } from "@/lib/fileGroups";
 import { formatFileSize } from "@/lib/store";
 import { LANGUAGES } from "@/lib/subtitles";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { cn } from "@/lib/utils";
 
 export function FilesTab({ media, db }) {
@@ -37,6 +38,7 @@ export function FilesTab({ media, db }) {
 }
 
 function FolderGroup({ group, mediaId, drive }) {
+  const { readOnly } = useReadOnly();
   return (
     <section className="border-b border-border last:border-0">
       <div className="flex items-start gap-3 bg-slate-50 px-5 py-3 dark:bg-slate-800/40">
@@ -48,7 +50,11 @@ function FolderGroup({ group, mediaId, drive }) {
           <div className="mt-1 flex flex-wrap items-center gap-2">
             {drive && <HardDriveBadge label={drive.label} id={drive.id} />}
             <span className="text-xs text-slate-400 dark:text-slate-500">
-              {drive?.is_connected ? "Drive connected" : "Drive offline"}
+              {readOnly
+                ? "Drive connection unknown while offline"
+                : drive?.is_connected
+                  ? "Drive connected"
+                  : "Drive offline"}
             </span>
           </div>
         </div>

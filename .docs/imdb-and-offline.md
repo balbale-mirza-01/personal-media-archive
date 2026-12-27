@@ -51,5 +51,6 @@ switches back by itself. A rejected token triggers one silent demo re-login.
 - The parental-guide page gives at most about 10 non-spoiler comments per category.
 - A season longer than one episodes page may be cut off (the scraper warns).
 - Poster images load from IMDb, so they need internet even when the backend is down.
-- Later: link each physical file to its season and episode and show which
-  episodes are available; fill the Scan activity log step by step during a batch match.
+- Later: fill the Scan activity log step by step during a batch match.
+
+Linking files to seasons and episodes is done; see `library-guide.md`.

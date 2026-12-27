@@ -8,6 +8,7 @@ import re
 
 from django.db import transaction
 from django.utils import timezone
+from django.db.models import Count
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
@@ -29,6 +30,18 @@ class HardDriveSerializer(serializers.ModelSerializer):
     id = serializers.CharField(read_only=True)
     # Scanned files not linked to a title yet.
     waiting_files = serializers.SerializerMethodField()
+    # The title folders added from scans, so they can be listed offline too.
+    folders = serializers.SerializerMethodField()
+
+    def get_folders(self, drive):
+        return [{
+            "id": str(f.id), "relative_path": f.relative_path, "kind": f.kind,
+            "state": f.state, "present": f.present,
+            "media_item_id": str(f.media_item_id) if f.media_item_id else None,
+            "parsed_title": f.parsed_title, "parsed_year": f.parsed_year,
+            "file_count": f.file_count,
+        } for f in drive.folders.annotate(file_count=Count("files"))
+                                .order_by("relative_path")]
 
     def get_waiting_files(self, drive):
         return drive.files.filter(media_item=None).count()
@@ -39,7 +52,7 @@ class HardDriveSerializer(serializers.ModelSerializer):
             "id", "label", "name", "mount_path", "is_connected",
             "total_size_gb", "free_size_gb", "volume_serial", "volume_label",
             "library_root", "last_scan_at", "created_at", "updated_at",
-            "waiting_files",
+            "waiting_files", "folders",
         ]
         # Set by registering the drive, not typed in.
         read_only_fields = [

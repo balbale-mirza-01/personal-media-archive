@@ -1,15 +1,24 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, HardDrive, ArrowRight } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { Badge } from "@/components/Badge";
 import { TopMediaList } from "@/components/TopMediaList";
+import { DriveFolders } from "@/components/DriveFolders";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { formatFileSize, driveUsedSpace } from "@/lib/store";
 
 export default function HardDriveDetail() {
   const { id } = useParams();
-  const { db } = useStore();
+  const { db, refreshDrives } = useStore();
+  const { readOnly } = useReadOnly();
   const hd = db.hardDrives.find((h) => h.id === id);
+  const connected = !!hd?.is_connected && !readOnly;
+
+  // The folder list may have changed on the Library page since loading.
+  useEffect(() => {
+    if (!readOnly) refreshDrives().catch(() => {});
+  }, [readOnly, refreshDrives]);
 
   if (!hd) {
     return (
@@ -54,10 +63,14 @@ export default function HardDriveDetail() {
             <div className="flex items-center gap-2">
               <Badge tone="blue">{hd.label}</Badge>
               <span
-                className={`h-2.5 w-2.5 rounded-full ${hd.is_connected ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`}
+                className={`h-2.5 w-2.5 rounded-full ${connected ? "bg-emerald-500" : "bg-slate-300 dark:bg-slate-600"}`}
               />
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                {hd.is_connected ? "Connected" : "Offline"}
+                {readOnly
+                  ? "Connection unknown while offline"
+                  : connected
+                    ? "Connected"
+                    : "Offline"}
               </span>
             </div>
             <h1 className="text-2xl font-bold text-foreground mt-1">
@@ -104,6 +117,8 @@ export default function HardDriveDetail() {
           View all in Catalog <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
+
+      <DriveFolders key={hd.id} drive={hd} media={db.media} />
 
       <div className="rounded-xl border border-border bg-card overflow-hidden">
         <div className="px-5 py-4 border-b border-border">
