@@ -10,8 +10,10 @@ import {
   TagBadge,
 } from "./Badge";
 import { RatingPill } from "./Stars";
+import { SubtitleBadges } from "./Subtitles";
 import { seriesProgress, formatFileSize } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { useReadOnly } from "@/lib/useReadOnly";
 
 export function MediaCard({
   media,
@@ -24,6 +26,7 @@ export function MediaCard({
   onToggleSelect,
 }) {
   const navigate = useNavigate();
+  const { ro } = useReadOnly();
   const primaryFile = media.files && media.files[0];
   const hd = primaryFile
     ? hardDrives.find((h) => h.id === primaryFile.hard_drive_id)
@@ -64,6 +67,9 @@ export function MediaCard({
                 {media.title_english}
               </span>
             </Link>
+            <span className="inline-flex gap-1">
+              <SubtitleBadges media={media} />
+            </span>
             {itemTags.length > 0 && (
               <span className="hidden lg:inline-flex flex-wrap gap-1">
                 {itemTags.slice(0, 2).map((t) => (
@@ -83,6 +89,7 @@ export function MediaCard({
                 }}
                 className="p-1.5 text-slate-400 hover:text-teal-500 rounded"
                 title="Edit"
+                {...ro}
               >
                 <Pencil className="h-3.5 w-3.5" />
               </button>
@@ -160,8 +167,9 @@ export function MediaCard({
             e.stopPropagation();
             onEdit(media);
           }}
-          className="absolute right-3 top-3 z-10 p-1.5 rounded-md bg-card/80 backdrop-blur text-slate-400 hover:text-teal-500 opacity-0 group-hover:opacity-100 transition-opacity"
+          className="absolute right-3 top-3 z-10 p-1.5 rounded-md bg-card/80 backdrop-blur text-slate-400 hover:text-teal-500 opacity-0 group-hover:opacity-100 transition-opacity disabled:!opacity-0 group-hover:disabled:!opacity-50"
           title="Edit"
+          {...ro}
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
@@ -209,6 +217,7 @@ export function MediaCard({
           />
         )}
         {hd && <HardDriveBadge label={hd.label} id={hd.id} />}
+        <SubtitleBadges media={media} />
         <MpaBadge
           mpa={media.mpa_rating}
           to={

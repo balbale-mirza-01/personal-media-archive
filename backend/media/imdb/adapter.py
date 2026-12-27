@@ -166,6 +166,17 @@ def _genres(raw, franchise_names):
     return genres, list(franchises.values())
 
 
+def _interest_names(raw, franchise_names):
+    """Interest names in IMDb's order, without franchises."""
+    skip = {_name_key(n) for n in franchise_names}
+    names = {}
+    for interest in raw.get("interests") or []:
+        key = _name_key(interest.get("name"))
+        if key and key not in skip:
+            names.setdefault(key, interest["name"])
+    return list(names.values())
+
+
 def _details(raw, franchise_names=()):
     genres, franchises = _genres(raw, franchise_names)
     seconds = raw.get("runtime_seconds")
@@ -180,6 +191,7 @@ def _details(raw, franchise_names=()):
         "mpa_rating": raw.get("certificate") or "",
         "runtime_minutes": seconds // 60 if seconds else None,
         "genres": genres,
+        "interests": _interest_names(raw, franchise_names),
         "franchises": franchises,
         "imdb_rating": raw.get("user_rating"),
         "imdb_votes": raw.get("vote_count"),
@@ -190,7 +202,7 @@ def _details(raw, franchise_names=()):
         "aspect_ratio": aspect[0] if aspect else "",
         "directors": _credits(raw, "director")[:10],
         "creators": _credits(raw, "creator")[:5],
-        "writers": _credits(raw, "writer"),
+        "writers": _credits(raw, "writer")[:10],
         "stars": [_person(p) for p in raw.get("top_cast") or [] if p.get("id")],
         "parents_guide": _parental_guide(raw.get("parental_guide")),
         "season_numbers": raw.get("season_numbers") or [],

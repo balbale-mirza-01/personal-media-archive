@@ -34,7 +34,9 @@ def _title_page(title):
                 "name": {"id": "nm0000002", "nameText": {"text": "Bo Sample"}},
                 "characters": [{"name": "Hero"}]}}]},
             "principalCreditsV2": [{"grouping": {"text": "Director"}, "credits": [
-                {"name": {"id": "nm0000001", "nameText": {"text": "Ada Example"}}}]}],
+                {"name": {"id": "nm0000001", "nameText": {"text": "Ada Example"}}}]},
+                {"grouping": {"text": "Writers"}, "credits": [
+                    {"name": {"id": "nm0000003", "nameText": {"text": "Cy Writer"}}}]}],
             "episodes": {"seasons": [{"number": n} for n in seasons],
                          "episodes": {"total": title.get("episodes", 0)}} if seasons else None,
         },

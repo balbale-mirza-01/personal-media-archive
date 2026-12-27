@@ -1,8 +1,10 @@
 """DRF viewsets & API views for Media KArchive."""
 import re
+import uuid
 from datetime import date
 
 from django.contrib.auth import authenticate
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets
@@ -11,19 +13,23 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from . import drives, episodes, fetch_queue, library_scan, match_queue, rename, subtitles, volumes
 from .bulk_match import bulk_match_lines
+from .episodes import link_series
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
 from .models import (
-    Episode, Genre, HardDrive, MediaItem, Person, Season, Tag,
+    Episode, FileOperation, Genre, HardDrive, MediaFile, MediaFolder, MediaItem, Person, Season, Tag,
 )
+from .permissions import IsLocalRequest
 from .scanner import scan_directory
 from .selectors import UNAIRED_EPISODE, recompute_season, recompute_series
 from .serializers import (
     BulkImportSerializer,
     GenreSerializer,
     HardDriveSerializer,
+    MediaFileSerializer,
     MediaItemSerializer,
     PersonSerializer,
     SeasonSerializer,
@@ -63,6 +69,186 @@ class HardDriveViewSet(viewsets.ModelViewSet):
     serializer_class = HardDriveSerializer
     permission_classes = [IsAuthenticated]
     search_fields = ["label", "name"]
+
+    LOCAL = [IsAuthenticated, IsLocalRequest]
+
+    @action(detail=False, methods=["get"], permission_classes=LOCAL)
+    def volumes(self, request):
+        """Disks connected now, with the drives registered on each."""
+        registered = {}
+        for drive in HardDrive.objects.exclude(volume_serial=""):
+            registered.setdefault(drive.volume_serial, []).append(drive.label)
+        return Response([
+            {"serial": v.serial, "root": v.root, "label": v.label, "kind": v.kind,
+             "total_size_gb": round(v.total_bytes / drives.BYTES_PER_GB, 2)
+             if v.total_bytes else None,
+             "drives": registered.get(v.serial, [])}
+            for v in volumes.list_volumes()
+        ])
+
+    @action(detail=False, methods=["get"], permission_classes=LOCAL)
+    def browse(self, request):
+        """Folders of a volume, to pick the library folder."""
+        try:
+            return Response(drives.browse(
+                request.query_params.get("serial", ""),
+                request.query_params.get("path", "")))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=False, methods=["post"], permission_classes=LOCAL)
+    def register(self, request):
+        """A new drive: {label, name, volume_serial, library_root}."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return self._bind(HardDrive(**serializer.validated_data), request, 201)
+
+    @action(detail=True, methods=["post"], permission_classes=LOCAL)
+    def bind(self, request, pk=None):
+        """Set or change the folder of an existing drive."""
+        return self._bind(self.get_object(), request, 200)
+
+    def _bind(self, drive, request, ok_status):
+        try:
+            drives.bind(drive, str(request.data.get("volume_serial") or ""),
+                        request.data.get("library_root", ""))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+        return Response(self.get_serializer(drive).data, status=ok_status)
+
+    @action(detail=True, methods=["post"], permission_classes=LOCAL)
+    def scan(self, request, pk=None):
+        """What is in the drive's Movies and Series folders. Adds nothing."""
+        try:
+            return Response(library_scan.scan(self.get_object()))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=True, methods=["post"], permission_classes=LOCAL)
+    def add(self, request, pk=None):
+        """Store the ticked folders: {"paths": ["Movies/Folder", ...]}."""
+        paths = request.data.get("paths")
+        if not isinstance(paths, list) or not paths:
+            return _bad_request("Tick at least one folder.")
+        try:
+            return Response(library_scan.add(self.get_object(), paths))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=False, methods=["post"], permission_classes=LOCAL)
+    def refresh(self, request):
+        """Check which drives are connected and return them all."""
+        drives.refresh()
+        return Response(self.get_serializer(HardDrive.objects.order_by("id"), many=True).data)
+
+
+def _queue_row(folder, known):
+    files = list(folder.files.all())
+    item = folder.media_item
+    return {
+        "id": folder.id,
+        "drive": str(folder.drive_id),
+        "drive_label": folder.drive.label,
+        "path": folder.relative_path,
+        "name": folder.relative_path.rsplit("/", 1)[-1],
+        "kind": folder.kind,
+        "title": folder.parsed_title,
+        "year": folder.parsed_year,
+        "state": folder.state,
+        "present": folder.present,
+        "imdb_id": folder.imdb_id,
+        "last_error": folder.last_error,
+        "linked_id": str(item.id) if item else "",
+        "linked_title": item.title_en if item else "",
+        "linked_type": item.media_type if item else "",
+        "file_count": len(files),
+        "sample_file": min((f.file_name for f in files), key=str.casefold, default=""),
+        "candidates": [{**c, "in_library": c["imdb_id"] in known} for c in folder.candidates],
+    }
+
+
+class MatchQueueViewSet(viewsets.ViewSet):
+    """Scanned folders and their IMDb match. Uses the database and IMDb's
+    search only, never the disk."""
+
+    permission_classes = [IsAuthenticated]
+
+    def _rows(self, folders):
+        known = set(MediaItem.objects.values_list("imdb_id", flat=True))
+        folders = folders.select_related("drive", "media_item").prefetch_related("files")
+        return [_queue_row(f, known) for f in folders]
+
+    def _drive(self, value):
+        return int(value) if str(value or "").isdecimal() else None
+
+    def list(self, request):
+        waiting = match_queue.pending().values_list("pk", flat=True)
+        folders = self._rows(MediaFolder.objects.order_by("drive_id", "relative_path"))
+        waiting = set(waiting)
+        fetchable = set(fetch_queue.pending().values_list("pk", flat=True))
+        return Response({"folders": [
+            {**f, "pending": f["id"] in waiting, "fetchable": f["id"] in fetchable}
+            for f in folders]})
+
+    def _flagged(self, ids):
+        """Rows of the folders a request changed, with their queue flags."""
+        folders = MediaFolder.objects.filter(pk__in=ids)
+        waiting = set(match_queue.pending().filter(pk__in=ids).values_list("pk", flat=True))
+        fetchable = set(fetch_queue.pending().filter(pk__in=ids).values_list("pk", flat=True))
+        return [{**f, "pending": f["id"] in waiting, "fetchable": f["id"] in fetchable}
+                for f in self._rows(folders)]
+
+    @action(detail=False, methods=["post"])
+    def step(self, request):
+        """Match the next few folders: {"after": cursor, "drive": id or ""}."""
+        after = self._drive(request.data.get("after")) or 0
+        result = match_queue.step(after, self._drive(request.data.get("drive")))
+        return Response({**result, "folders": self._flagged(result["done"])})
+
+    @action(detail=False, methods=["post"], url_path="fetch-next")
+    def fetch_next(self, request):
+        """Fetch the next queued title: {"after": cursor, "drive": id or ""}."""
+        after = self._drive(request.data.get("after")) or 0
+        result = fetch_queue.step(after, self._drive(request.data.get("drive")))
+        return Response({**result, "folders": self._flagged(result["done"])})
+
+    @action(detail=True, methods=["post"])
+    def fetch(self, request, pk=None):
+        """Fetch this folder's title, or refresh it when already linked."""
+        folder = MediaFolder.objects.filter(pk=self._drive(pk)).first()
+        if folder is None:
+            return Response({"detail": "That folder is gone."}, status=404)
+        try:
+            result = fetch_queue.fetch_folder(folder)
+        except match_queue.MatchError as exc:
+            return _bad_request(str(exc))
+        return Response({**result, "folders": self._flagged(result["done"])})
+
+    @action(detail=True, methods=["post"])
+    def unlink(self, request, pk=None):
+        return self._change(pk, fetch_queue.unlink)
+
+    def _change(self, pk, change):
+        folder = MediaFolder.objects.filter(pk=self._drive(pk)).first()
+        if folder is None:
+            return Response({"detail": "That folder is gone."}, status=404)
+        try:
+            change(folder)
+        except match_queue.MatchError as exc:
+            return _bad_request(str(exc))
+        return Response(self._flagged([folder.pk])[0])
+
+    @action(detail=True, methods=["post"])
+    def match(self, request, pk=None):
+        return self._change(pk, lambda f: match_queue.set_id(f, request.data.get("imdb_id")))
+
+    @action(detail=True, methods=["post"])
+    def ignore(self, request, pk=None):
+        return self._change(pk, match_queue.ignore)
+
+    @action(detail=True, methods=["post"])
+    def reset(self, request, pk=None):
+        return self._change(pk, match_queue.reset)
 
 
 class GenreViewSet(viewsets.ModelViewSet):
@@ -227,6 +413,7 @@ class SeasonViewSet(viewsets.ModelViewSet):
                     f"IMDb listed no episodes for season {season.season_number}; "
                     "it is not marked as loaded")
             _fill_season_year(season)
+            link_series(item)
             recompute_season(season)
             # New episodes start unwatched: only derive the series status when
             # something is watched, so a status set by hand is not reset.
@@ -238,6 +425,7 @@ class SeasonViewSet(viewsets.ModelViewSet):
         return Response({
             "season": SeasonSerializer(season).data,
             "series": _series_summary(item),
+            "files": MediaFileSerializer(item.files.all(), many=True).data,
             "created": created,
             "updated": updated,
             "warnings": warnings,
@@ -336,12 +524,68 @@ class MediaItemViewSet(viewsets.ModelViewSet):
             if listing["episode_total"] is not None:
                 item.episodes_total = listing["episode_total"]
                 item.save(update_fields=["episodes_total", "updated_at"])
+            link_series(item)
         item = self.get_queryset().get(pk=item.pk)
         return Response({
             "created": created,
             "series": self.get_serializer(item).data,
             "warnings": listing["warnings"],
         })
+
+    @action(detail=True, methods=["post"], url_path="assign-file")
+    def assign_file(self, request, pk=None):
+        """Choose a series file's episode by hand, or remove the choice.
+
+        ``{file, season, episode, last_episode?}`` or ``{file, clear: true}``.
+        """
+        item = self.get_object()
+        if item.media_type != "series":
+            return _bad_request("Only series have episodes")
+        data = request.data
+        try:
+            file = item.files.get(pk=int(data.get("file")))
+            if not data.get("clear"):
+                season = item.seasons.get(pk=int(data.get("season")))
+                first = int(data.get("episode"))
+                last = data.get("last_episode")
+                last = None if last in (None, "") else int(last)
+        except (TypeError, ValueError, ObjectDoesNotExist):
+            return _bad_request("Choose a file, a season and an episode number of this series")
+        try:
+            if data.get("clear"):
+                episodes.unassign(file)
+            else:
+                episodes.assign(file, season, first, last)
+        except episodes.AssignError as exc:
+            return _bad_request(str(exc))
+        item = self.get_queryset().get(pk=item.pk)
+        return Response(self.get_serializer(item).data)
+
+    @action(detail=True, methods=["post"], url_path="subtitle-tick")
+    def subtitle_tick(self, request, pk=None):
+        """The user's own answer: ``{file, lang: "fa"|"en", has: true|false|null}``.
+
+        null removes it, so the file goes back to what the scan found.
+        """
+        item = self.get_object()
+        data = request.data
+        lang, has = data.get("lang"), data.get("has")
+        if lang not in subtitles.LANGUAGES or "has" not in data or not (
+                has is None or isinstance(has, bool)):
+            return _bad_request("Choose a language and yes, no or automatic")
+        try:
+            file = item.files.get(pk=int(data.get("file")))
+        except (TypeError, ValueError, ObjectDoesNotExist):
+            return _bad_request("Choose a file of this title")
+        ticks = dict(file.subtitle_ticks or {})
+        if has is None:
+            ticks.pop(lang, None)
+        else:
+            ticks[lang] = has
+        file.subtitle_ticks = ticks
+        file.save(update_fields=["subtitle_ticks", "updated_at"])
+        item = self.get_queryset().get(pk=item.pk)
+        return Response(self.get_serializer(item).data)
 
     @action(detail=False, methods=["post"], url_path="bulk-delete")
     def bulk_delete(self, request):
@@ -372,9 +616,12 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         ids = request.data.get("ids", [])
         target = request.data.get("hard_drive_id")
         drive = HardDrive.objects.filter(id=target).first()
-        from .models import MediaFile
 
-        updated = MediaFile.objects.filter(media_item_id__in=ids).update(hard_drive=drive)
+        # A file given another drive by hand no longer matches what was scanned.
+        files = MediaFile.objects.filter(media_item_id__in=ids)
+        updated = files.exclude(hard_drive=drive).update(
+            hard_drive=drive, folder=None, relative_path="", missing_since=None,
+            subtitle_files=[])
         return Response({"moved": updated})
 
     @action(detail=True, methods=["post"], url_path="toggle-watch")
@@ -435,54 +682,86 @@ def bulk_import(request):
 
     with transaction.atomic():
         for idx, row in enumerate(serializer.validated_data["rows"]):
-            title = row["title_en"].strip()
-            imdb_id = (row.get("imdb_id") or "").strip()
             row_mode = row.get("mode") or default_mode
-            skip_dup = row_mode != "create" and row.get("skip_duplicates", True)
             try:
-                dup = None
-                if imdb_id:
-                    dup = MediaItem.objects.filter(imdb_id=imdb_id).first()
-                if dup is None:
-                    dup = MediaItem.objects.filter(title_en__iexact=title, year=row.get("year")).first()
-                if dup and skip_dup:
-                    skipped += 1
-                    continue
-                item = dup or MediaItem.objects.create(
-                    imdb_id=imdb_id or f"tt{MediaItem.objects.count() + 5000000:07d}",
-                    title_en=title,
-                    title_original=row.get("title_original", ""),
-                    year=row.get("year"),
-                    media_type=row.get("media_type", "movie"),
-                )
-                if dup:
-                    updated += 1
-                else:
-                    created += 1
-                for gname in row.get("genres", []):
-                    if gname.strip():
-                        genre = (Genre.objects.filter(name__iexact=gname.strip()).first()
-                                 or Genre.objects.create(name=gname.strip(), imdb_genre_id=None))
-                        item.genres.add(genre)
-                for tname in row.get("tags", []):
-                    if tname.strip():
-                        tag, _ = Tag.objects.get_or_create(name=tname.strip())
-                        item.tags.add(tag)
-                fpath = (row.get("file_path") or "").strip()
-                if fpath:
-                    from .models import MediaFile
-
-                    drive = HardDrive.objects.filter(label=row.get("hard_drive_label") or "").first()
-                    MediaFile.objects.update_or_create(
-                        media_item=item, file_path=fpath,
-                        defaults={"file_name": fpath.replace("\\", "/").split("/")[-1],
-                                  "hard_drive": drive},
-                    )
-                created += 1
+                with transaction.atomic():  # a failed row leaves nothing behind
+                    outcome = _import_row(row, row_mode)
             except Exception as exc:  # noqa: BLE001 - report per-row failures
                 errors.append({"row": idx, "error": str(exc)})
+                continue
+            if outcome == "created":
+                created += 1
+            elif outcome == "updated":
+                updated += 1
+            else:
+                skipped += 1
 
-    return Response({"created": created, "skipped": skipped, "errors": errors})
+    return Response({"created": created, "updated": updated, "skipped": skipped,
+                     "total": len(serializer.validated_data["rows"]),
+                     "errors": errors})
+
+
+def _import_row(row, mode):
+    """Save one imported row. Returns "created", "updated" or "skipped"."""
+    title = (row.get("title_en") or "").strip()
+    imdb_id = (row.get("imdb_id") or "").strip()
+    year = row.get("year")
+
+    dup = MediaItem.objects.filter(imdb_id=imdb_id).first() if imdb_id else None
+    if dup is None and title:
+        dup = MediaItem.objects.filter(title_en__iexact=title, year=year).first()
+        # Two different IMDb ids are two different titles.
+        if dup and imdb_id and mode == "create":
+            dup = None
+    if dup and mode == "skip" and row.get("skip_duplicates", True):
+        return "skipped"
+    if dup and mode == "create":
+        if imdb_id and dup.imdb_id == imdb_id:
+            raise ValueError(f"A title with IMDb id {imdb_id} already exists")
+        dup = None  # "create anyway": same title and year, no IMDb id given
+
+    if dup is None:
+        item = MediaItem.objects.create(
+            imdb_id=imdb_id or _placeholder_imdb_id(),
+            title_en=title or imdb_id,
+            title_original=row.get("title_original", ""),
+            year=year,
+            media_type=row.get("media_type", "movie"),
+        )
+    else:
+        item = dup
+        changes = {"title_en": title, "title_original": row.get("title_original"),
+                   "year": year, "media_type": row.get("media_type")}
+        for name, value in changes.items():
+            if value:  # an empty cell keeps the stored value
+                setattr(item, name, value)
+        item.save()
+
+    for gname in row.get("genres", []):
+        if gname.strip():
+            genre = (Genre.objects.filter(name__iexact=gname.strip()).first()
+                     or Genre.objects.create(name=gname.strip(), imdb_genre_id=None))
+            item.genres.add(genre)
+    for tname in row.get("tags", []):
+        if tname.strip():
+            tag, _ = Tag.objects.get_or_create(name=tname.strip())
+            item.tags.add(tag)
+    fpath = (row.get("file_path") or "").strip()
+    if fpath:
+        drive = HardDrive.objects.filter(label=row.get("hard_drive_label") or "").first()
+        MediaFile.objects.update_or_create(
+            media_item=item, file_path=fpath,
+            defaults={"file_name": fpath.replace("\\", "/").split("/")[-1],
+                      "hard_drive": drive},
+        )
+    return "updated" if dup else "created"
+
+
+def _placeholder_imdb_id():
+    number = 5000000 + MediaItem.objects.count()
+    while MediaItem.objects.filter(imdb_id=f"tt{number:07d}").exists():
+        number += 1
+    return f"tt{number:07d}"
 
 
 # ---------------------------------------------------------------------------
@@ -669,3 +948,69 @@ def snapshot(request):
         key: len(data[key]) for key in ("media", "genres", "tags", "persons", "hard_drives")
     }
     return Response(data)
+
+
+def _reread_subtitles(drive):
+    """Renaming changed the subtitle files' names too: list them again."""
+    try:
+        subtitles.refresh(drive)
+    except (drives.DriveError, OSError):
+        pass  # the next scan does it
+
+
+class RenameViewSet(viewsets.ViewSet):
+    """Standard folder names (M8). Everything here looks at local disks."""
+
+    permission_classes = [IsAuthenticated, IsLocalRequest]
+
+    def _drive(self, value):
+        try:
+            return HardDrive.objects.get(pk=int(value))
+        except (TypeError, ValueError, HardDrive.DoesNotExist):
+            return None
+
+    def list(self, request):
+        """Preview: ?drive=<id>&update=1 to include rating and genre changes."""
+        drive = self._drive(request.query_params.get("drive"))
+        if drive is None:
+            return _bad_request("Choose a drive")
+        try:
+            return Response(rename.preview(
+                drive, update=request.query_params.get("update") == "1"))
+        except (drives.DriveError, OSError) as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=False, methods=["post"])
+    def apply(self, request):
+        """{drive, update, rows: [{folder, token}]}, as shown in the preview."""
+        drive = self._drive(request.data.get("drive"))
+        try:
+            wanted = [(int(r["folder"]), str(r["token"])) for r in request.data["rows"]]
+        except (KeyError, TypeError, ValueError):
+            wanted = []
+        if drive is None or not wanted:
+            return _bad_request("Choose a drive and at least one folder")
+        try:
+            result = rename.apply(drive, wanted, update=bool(request.data.get("update")))
+            _reread_subtitles(drive)
+            return Response(result)
+        except (drives.DriveError, rename.RenameError, OSError) as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=False, methods=["get"])
+    def history(self, request):
+        return Response({"batches": rename.history()})
+
+    @action(detail=False, methods=["post"])
+    def undo(self, request):
+        try:
+            batch = uuid.UUID(str(request.data.get("batch")))
+        except ValueError:
+            return _bad_request("Choose a batch")
+        try:
+            result = rename.undo(batch)
+            operation = FileOperation.objects.filter(batch_id=batch).first()
+            _reread_subtitles(operation.drive)
+            return Response(result)
+        except (drives.DriveError, rename.RenameError, OSError) as exc:
+            return _bad_request(str(exc))

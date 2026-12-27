@@ -1,4 +1,5 @@
 import React from "react";
+import { SeriesFiles } from "@/components/SeriesFiles";
 import { SeriesToolbar } from "@/components/SeriesToolbar";
 import { SeriesTree } from "@/components/SeriesTree";
 import { useSeasonFetcher } from "@/lib/useSeasonFetcher";
@@ -11,6 +12,7 @@ export function SeriesSection({ media }) {
     <div className="space-y-4">
       <SeriesToolbar media={media} fetcher={fetcher} />
       <SeriesTree media={media} fetcher={fetcher} />
+      <SeriesFiles media={media} />
     </div>
   );
 }

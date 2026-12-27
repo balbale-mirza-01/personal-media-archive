@@ -34,6 +34,8 @@ export const mediaApi = {
     api.post("/media-items/bulk-add-tags/", { ids, tag_ids }),
   bulkMoveFiles: (ids, hard_drive_id) =>
     api.post("/media-items/bulk-move-files/", { ids, hard_drive_id }),
+  subtitleTick: (id, payload) =>
+    api.post(`/media-items/${id}/subtitle-tick/`, payload),
   toggleWatch: (id) => api.post(`/media-items/${id}/toggle-watch/`, {}),
   setWatchlist: (id, context) =>
     api.post(`/media-items/${id}/watchlist/`, { context }),
@@ -63,11 +65,42 @@ export const personApi = {
     unwrapList(await api.get(`/persons/${id}/filmography/`)),
 };
 
+export const queueApi = {
+  list: () => api.get("/match-queue/"),
+  step: (after, drive) => api.post("/match-queue/step/", { after, drive }),
+  match: (id, imdbId) =>
+    api.post(`/match-queue/${id}/match/`, { imdb_id: imdbId }),
+  ignore: (id) => api.post(`/match-queue/${id}/ignore/`),
+  reset: (id) => api.post(`/match-queue/${id}/reset/`),
+  fetchNext: (after, drive) =>
+    api.post("/match-queue/fetch-next/", { after, drive }),
+  fetch: (id) => api.post(`/match-queue/${id}/fetch/`),
+  unlink: (id) => api.post(`/match-queue/${id}/unlink/`),
+};
+
 export const driveApi = {
   list: () => listAll("/hard-drives/"),
-  create: (p) => api.post("/hard-drives/", p),
   update: (id, p) => api.patch(`/hard-drives/${id}/`, p),
   remove: (id) => api.del(`/hard-drives/${id}/`),
+  // Disk endpoints: the backend answers them on its own computer only.
+  volumes: () => api.get("/hard-drives/volumes/"),
+  browse: (serial, path) =>
+    api.get(`/hard-drives/browse/${qs({ serial, path })}`),
+  register: (p) => api.post("/hard-drives/register/", p),
+  bind: (id, p) => api.post(`/hard-drives/${id}/bind/`, p),
+  refresh: () => api.post("/hard-drives/refresh/"),
+  scan: (id) => api.post(`/hard-drives/${id}/scan/`),
+  add: (id, paths) => api.post(`/hard-drives/${id}/add/`, { paths }),
+};
+
+// Standard folder names; like the drive scan, this computer only.
+export const renameApi = {
+  preview: (drive, update) =>
+    api.get(`/rename/${qs({ drive, update: update ? 1 : "" })}`),
+  apply: (drive, rows, update) =>
+    api.post("/rename/apply/", { drive, rows, update }),
+  history: () => api.get("/rename/history/"),
+  undo: (batch) => api.post("/rename/undo/", { batch }),
 };
 
 export const episodeApi = {
@@ -115,4 +148,6 @@ export const seriesApi = {
   refreshSeasons: (mediaId) =>
     api.post(`/media-items/${mediaId}/refresh-seasons/`),
   fetchSeason: (seasonId) => api.post(`/seasons/${seasonId}/fetch-episodes/`),
+  assignFile: (mediaId, payload) =>
+    api.post(`/media-items/${mediaId}/assign-file/`, payload),
 };

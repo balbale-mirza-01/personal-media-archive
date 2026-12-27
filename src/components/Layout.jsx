@@ -6,14 +6,17 @@ import { ThemeToggle } from "./ThemeToggle";
 import { OfflineBanner } from "./OfflineBanner";
 import { getDemoUser, clearDemoUser } from "@/lib/demoAuth";
 import { useStore } from "@/lib/StoreContext";
-import { getToken, setToken } from "@/api/client";
+import { setToken } from "@/api/client";
 import { cn } from "@/lib/utils";
 
 const titles = {
   "/": "Dashboard",
   "/catalog": "Media Catalog",
+  "/movies": "Movies",
+  "/series": "Series",
   "/watchlist": "Watchlist",
   "/scan": "Scan & Import",
+  "/library": "Library",
   "/genres": "Genres",
   "/persons": "Persons & Crew",
   "/settings": "Settings & Backup",
@@ -29,7 +32,7 @@ export function Layout() {
 
   const handleLogout = () => {
     clearDemoUser();
-    setToken(null); // drop DRF token so the store returns to local mode
+    setToken(null); // drop DRF token so the store opens the offline copy
     navigate("/login");
   };
 

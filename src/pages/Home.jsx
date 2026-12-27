@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 import { StatusBadge, MpaBadge } from "@/components/Badge";
 import { RatingPill } from "@/components/Stars";
 import { seriesProgress } from "@/lib/store";
@@ -43,6 +44,7 @@ export default function Home() {
       total: db.media.length,
     };
   }, [db]);
+  const { readOnly } = useReadOnly();
 
   const recent = db.media.slice(0, 5);
 
@@ -57,7 +59,8 @@ export default function Home() {
     { label: "TV Series", value: stats.series, icon: Tv, tone: "violet" },
     {
       label: "Hard Drives",
-      value: `${stats.connected}/${stats.drives}`,
+      // Offline, which drives are plugged in is not known.
+      value: readOnly ? stats.drives : `${stats.connected}/${stats.drives}`,
       icon: HardDrive,
       tone: "slate",
     },
@@ -104,7 +107,7 @@ export default function Home() {
             Browse Catalog <ArrowRight className="h-4 w-4" />
           </Link>
           <Link
-            to="/scan"
+            to="/library?tab=scan"
             className="inline-flex items-center gap-2 rounded-lg bg-teal-500/30 ring-1 ring-white/30 text-white px-4 py-2 text-sm font-semibold hover:bg-teal-500/40 transition-colors"
           >
             <ScanSearch className="h-4 w-4" /> Scan a Drive

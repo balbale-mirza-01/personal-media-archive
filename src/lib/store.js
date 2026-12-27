@@ -1,8 +1,4 @@
-const DB_KEY = "mkbs_db_v1";
-
-// Empty local store shape — used when nothing has been persisted yet. The
-// real data lives in the backend; the local copy is only an offline cache
-// (see "Sync Local Copy With Backend" on the Settings page).
+// Empty data shape, used before the first load and after clearing the copy.
 export function emptyDb() {
   return {
     media: [],
@@ -11,28 +7,6 @@ export function emptyDb() {
     hardDrives: [],
     tags: [],
   };
-}
-
-export function loadDB() {
-  try {
-    const raw = localStorage.getItem(DB_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {
-    // ignore corrupt storage
-  }
-  return emptyDb();
-}
-
-export function saveDB(db) {
-  try {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
-  } catch (e) {
-    // storage may be full or unavailable
-  }
-}
-
-export function resetDB() {
-  localStorage.removeItem(DB_KEY);
 }
 
 export function uid(prefix = "id") {
@@ -68,49 +42,6 @@ export function emptyMediaDefaults() {
     crew: [],
     files: [],
     seasons: [],
-  };
-}
-
-// ---- Filename parsing for the scan simulator ----
-export function parseFilename(filename) {
-  const clean = filename
-    .replace(/\.[a-z0-9]+$/i, "")
-    .replace(/[._]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const yearMatch = clean.match(/\b(19\d{2}|20\d{2})\b/);
-  const seasonMatch =
-    clean.match(/S(\d{1,2})E(\d{1,2})/i) ||
-    clean.match(/Season[\s-]?(\d{1,2})\s*Episode\s*(\d{1,2})/i);
-  const qualityMatch = clean.match(/\b(4K|2160p|1080p|720p|480p|UHD)\b/i);
-  const sourceMatch = clean.match(
-    /\b(BluRay|BRRip|WEB-DL|WEBRip|AMZN|NTb|playHD|HDTV|HDRip)\b/i,
-  );
-
-  let title = clean;
-  let year = yearMatch ? parseInt(yearMatch[1], 10) : null;
-  if (yearMatch) title = clean.slice(0, clean.indexOf(yearMatch[1])).trim();
-  if (seasonMatch) {
-    const idx = clean.toUpperCase().indexOf("S" + seasonMatch[1]);
-    if (idx > 0) title = clean.slice(0, idx).trim();
-  }
-  title = title
-    .replace(
-      /\b(4K|2160p|1080p|720p|480p|UHD|BluRay|BRRip|WEB-DL|WEBRip|AMZN|NTb|playHD|HDTV|HDRip|DDP?5?1?|x264|x265|HEVC|HDR|10bit|Atmos)\b/gi,
-      "",
-    )
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return {
-    raw: filename,
-    title: title || clean,
-    year,
-    isSeries: !!seasonMatch,
-    season: seasonMatch ? parseInt(seasonMatch[1], 10) : null,
-    episode: seasonMatch ? parseInt(seasonMatch[2], 10) : null,
-    quality: qualityMatch ? qualityMatch[1].toUpperCase() : null,
-    source: sourceMatch ? sourceMatch[1] : null,
   };
 }
 

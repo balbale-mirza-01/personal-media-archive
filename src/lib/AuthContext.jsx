@@ -21,7 +21,7 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     clearDemoUser();
-    // Drop the DRF token too so the store returns to local mode.
+    // Drop the DRF token too so the store opens the offline copy.
     try {
       localStorage.removeItem("mkbs_api_token");
     } catch {

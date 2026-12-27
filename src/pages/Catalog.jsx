@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Search,
@@ -17,6 +17,7 @@ import { MediaFormModal } from "@/components/MediaFormModal";
 import { ImportDialog } from "@/components/ImportDialog";
 import { BulkActions } from "@/components/BulkActions";
 import { fullName } from "@/lib/store";
+import { SUBTITLE_FILTERS, matchesSubtitleFilter } from "@/lib/subtitles";
 import { cn } from "@/lib/utils";
 
 const STATUSES = ["watched", "unwatched", "watching", "missing"];
@@ -51,16 +52,30 @@ function fromParams(sp) {
     quality: sp.get("quality") || "all",
     mpa: sp.get("mpa") || "all",
     person: sp.get("person") || "all",
+    subtitle: SUBTITLE_FILTERS.some((f) => f.value === sp.get("sub"))
+      ? sp.get("sub")
+      : "all",
   };
 }
 
-export default function Catalog() {
+// The address holds the filters, so that "Back" brings the list back as it was.
+const PARAMS = { hardDrive: "hdd", subtitle: "sub" };
+const VIEWS = {
+  movie: { of: "movies" },
+  series: { of: "series" },
+};
+
+/** The whole catalog, or with ``type`` only the movies or only the series. */
+export default function Catalog({ type }) {
   const { db } = useStore();
   const { ro } = useReadOnly();
-  const [searchParams] = useSearchParams();
-  const [view, setView] = useState("grid");
-  const [search, setSearch] = useState("");
-  const [filters, setFilters] = useState(() => fromParams(searchParams));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = searchParams.get("view") === "table" ? "table" : "grid";
+  const search = searchParams.get("q") || "";
+  const filters = useMemo(() => {
+    const read = fromParams(searchParams);
+    return type ? { ...read, type } : read;
+  }, [searchParams, type]);
   const [showFilters, setShowFilters] = useState(true);
   const [editing, setEditing] = useState(null); // media object for form, or 'new', or null
   const [importOpen, setImportOpen] = useState(false);
@@ -73,9 +88,21 @@ export default function Catalog() {
       return n;
     });
 
-  useEffect(() => {
-    setFilters(fromParams(searchParams));
-  }, [searchParams]);
+  // Replaces the history entry: "Back" leaves the list, it does not undo filters.
+  const setParams = (changes) =>
+    setSearchParams(
+      (old) => {
+        const next = new URLSearchParams(old);
+        for (const [key, value] of Object.entries(changes)) {
+          if (!value || value === "all") next.delete(key);
+          else next.set(key, value);
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  const setSearch = (value) => setParams({ q: value });
+  const setView = (value) => setParams({ view: value === "grid" ? "" : value });
 
   const qualities = useMemo(() => {
     const set = new Set();
@@ -129,15 +156,28 @@ export default function Catalog() {
           (m.crew || []).some((c) => c.person_id === filters.person);
         if (!hasPerson) return false;
       }
+      if (
+        filters.subtitle !== "all" &&
+        !matchesSubtitleFilter(m, filters.subtitle)
+      )
+        return false;
       return true;
     });
   }, [db.media, search, filters]);
 
-  const setF = (key, value) => setFilters((p) => ({ ...p, [key]: value }));
+  const setF = (key, value) => setParams({ [PARAMS[key] || key]: value });
   const activeCount = Object.entries(filters).filter(
-    ([k, v]) => k !== "subtitle" && v !== "all",
+    ([k, v]) => !(type && k === "type") && v !== "all",
   ).length;
-  const clearFilters = () => setFilters(ALL_FILTERS);
+  const clearFilters = () =>
+    setParams(
+      Object.fromEntries(
+        Object.keys(ALL_FILTERS).map((k) => [PARAMS[k] || k, ""]),
+      ),
+    );
+  const total = type
+    ? db.media.filter((m) => m.type === type).length
+    : db.media.length;
 
   const activeGenre =
     filters.genre !== "all"
@@ -169,7 +209,7 @@ export default function Catalog() {
             className="w-full rounded-xl border border-border bg-card pl-10 pr-4 py-2.5 text-sm text-foreground placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-400"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setEditing("new")}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-sm font-medium"
@@ -273,16 +313,18 @@ export default function Catalog() {
             )}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            <FilterSelect
-              label="Type"
-              value={filters.type}
-              onChange={(v) => setF("type", v)}
-              options={[
-                { value: "all", label: "All" },
-                { value: "movie", label: "Movies" },
-                { value: "series", label: "Series" },
-              ]}
-            />
+            {!type && (
+              <FilterSelect
+                label="Type"
+                value={filters.type}
+                onChange={(v) => setF("type", v)}
+                options={[
+                  { value: "all", label: "All" },
+                  { value: "movie", label: "Movies" },
+                  { value: "series", label: "Series" },
+                ]}
+              />
+            )}
             <FilterSelect
               label="Hard Drive"
               value={filters.hardDrive}
@@ -341,6 +383,12 @@ export default function Catalog() {
               ]}
             />
             <FilterSelect
+              label="Subtitle"
+              value={filters.subtitle}
+              onChange={(v) => setF("subtitle", v)}
+              options={[{ value: "all", label: "All" }, ...SUBTITLE_FILTERS]}
+            />
+            <FilterSelect
               label="MPA Rating"
               value={filters.mpa}
               onChange={(v) => setF("mpa", v)}
@@ -387,7 +435,7 @@ export default function Catalog() {
             <span className="font-semibold text-foreground">
               {filtered.length}
             </span>{" "}
-            of {db.media.length} titles
+            of {total} {type ? VIEWS[type].of : "titles"}
           </p>
         </div>
         {selectMode && selected.size > 0 && (
@@ -463,6 +511,7 @@ export default function Catalog() {
       {editing && (
         <MediaFormModal
           media={editing === "new" ? null : editing}
+          defaultType={type}
           onClose={() => setEditing(null)}
         />
       )}

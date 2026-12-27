@@ -4,8 +4,9 @@ A personal media archive: a React + Vite + Tailwind frontend and a Django REST
 Framework backend (SQLite). It catalogs movies and series, links them to files
 on your hard drives, and fills in details from IMDb. It runs locally.
 
-See `.docs/PRD.md` for the product description and `.docs/imdb-and-offline.md`
-for how the IMDb connection and the offline copy work.
+See `.docs/library-guide.md` for how to use the Library page, `.docs/PRD.md` for
+the product description and `.docs/imdb-and-offline.md` for how the IMDb
+connection and the offline copy work.
 
 ## Requirements
 
@@ -39,6 +40,13 @@ pnpm lint
 ```
 
 Run the tests (backend folder, venv active): `python manage.py test media`
+
+## Library page
+
+Connect a hard drive, scan its `Movies` and `Series` folders, match them to
+IMDb, then optionally rename and merge the folders. Renaming is the only step
+that changes the disk, and each batch can be undone. See
+`.docs/library-guide.md`.
 
 ## IMDb connection
 

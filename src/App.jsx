@@ -11,6 +11,7 @@ import PageNotFound from "./lib/PageNotFound";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import ScrollToTop from "./components/ScrollToTop";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { NavTrail } from "@/lib/backTarget";
 import { StoreProvider } from "@/lib/StoreContext";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { Layout } from "@/components/Layout";
@@ -28,6 +29,7 @@ import GenreDetail from "@/pages/GenreDetail";
 import PersonDetail from "@/pages/PersonDetail";
 import HardDriveDetail from "@/pages/HardDriveDetail";
 import Watchlist from "@/pages/Watchlist";
+import Library from "@/pages/Library";
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, authError, navigateToLogin } = useAuth();
@@ -62,8 +64,17 @@ const AuthenticatedApp = () => {
           >
             <Route element={<Layout />}>
               <Route path="/" element={<Home />} />
-              <Route path="/catalog" element={<Catalog />} />
+              <Route path="/catalog" element={<Catalog key="all" />} />
+              <Route
+                path="/movies"
+                element={<Catalog key="movie" type="movie" />}
+              />
+              <Route
+                path="/series"
+                element={<Catalog key="series" type="series" />}
+              />
               <Route path="/scan" element={<Scan />} />
+              <Route path="/library" element={<Library />} />
               <Route path="/media/:id" element={<MediaDetail />} />
               <Route path="/genres" element={<Genres />} />
               <Route path="/persons" element={<Persons />} />
@@ -88,6 +99,7 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <ScrollToTop />
+          <NavTrail />
           <AuthenticatedApp />
         </Router>
         <Toaster />

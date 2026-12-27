@@ -10,8 +10,7 @@ or branding; the project must remain fully self-hostable.
   Django API; mode `offline` is a read-only copy kept in IndexedDB
   (`src/lib/offlineStore.js`). Every mutator calls `assertWritable()`; write
   controls use `useReadOnly()` from `src/lib/useReadOnly.js`.
-- `src/lib/store.js`: pure helpers and the legacy localStorage store (only
-  reachable through `importData`; to be removed later).
+- `src/lib/store.js`: pure helpers (no storage).
 - `src/lib/AuthContext.jsx` + `src/lib/demoAuth.js`: demo login that obtains a
   DRF token.
 - `backend/media/imdb/`: the IMDb scraper. `imdb_data_map.json` holds every

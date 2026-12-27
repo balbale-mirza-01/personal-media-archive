@@ -6,7 +6,7 @@ import React, {
   useCallback,
   useRef,
 } from "react";
-import { saveDB, uid, emptyDb, emptyMediaDefaults } from "./store";
+import { emptyDb } from "./store";
 import { getToken, setToken } from "@/api/client";
 import { getDemoUser } from "./demoAuth";
 import { pingBackend } from "./backendStatus";
@@ -26,6 +26,7 @@ import {
 } from "@/api/endpoints";
 import {
   mediaFromApi,
+  fileFromApi,
   seasonFromApi,
   mediaToApi,
   mediaPatchToApi,
@@ -40,23 +41,6 @@ import {
 } from "@/api/mappers";
 
 const StoreContext = createContext(null);
-
-// One-time migration for databases persisted before the Tags feature:
-// backfill tag_ids arrays and add an (empty) tag collection.
-function migrate(db) {
-  let changed = false;
-  if (!Array.isArray(db.tags)) {
-    db.tags = [];
-    changed = true;
-  }
-  for (const m of db.media || []) {
-    if (!Array.isArray(m.tag_ids)) {
-      m.tag_ids = [];
-      changed = true;
-    }
-  }
-  return changed ? db : null;
-}
 
 // The rows of /api/snapshot/ (or of an offline copy) as the app's db shape.
 function dbFromSnapshot(snap) {
@@ -103,7 +87,6 @@ export function StoreProvider({ children }) {
   const [db, setDb] = useState(() => emptyDb());
   // "api"     = live data from the Django backend (writable)
   // "offline" = read-only copy from IndexedDB (backend not reachable)
-  // "local"   = legacy writable browser store; only entered by importData()
   const [mode, setMode] = useState("offline");
   const [ready, setReady] = useState(false);
   const [syncError, setSyncError] = useState(null);
@@ -116,7 +99,7 @@ export function StoreProvider({ children }) {
 
   // Every write goes through this first: the offline copy is read-only.
   const assertWritable = useCallback(() => {
-    if (modeRef.current === "offline") throw new OfflineReadOnlyError();
+    if (modeRef.current !== "api") throw new OfflineReadOnlyError();
   }, []);
 
   // ---- Keep the stored offline copy current ----
@@ -148,11 +131,6 @@ export function StoreProvider({ children }) {
     },
     [scheduleSnapshotSave],
   );
-
-  // Persist to localStorage only in the legacy local mode.
-  useEffect(() => {
-    if (modeRef.current === "local") saveDB(db);
-  }, [db, mode]);
 
   // ---- The one loader: backend if reachable, else the stored copy ----
   const prevToken = useRef(getToken());
@@ -247,6 +225,18 @@ export function StoreProvider({ children }) {
     load();
   }, [load, hydrateTick]);
 
+  // Once the live data is there, check which drives are plugged in. Fails
+  // quietly on another computer; the Library page reports errors itself.
+  useEffect(() => {
+    if (mode !== "api") return;
+    driveApi
+      .refresh()
+      .then((rows) =>
+        setDb((d) => ({ ...d, hardDrives: rows.map(driveFromApi) })),
+      )
+      .catch(() => {});
+  }, [mode, hydrateTick]);
+
   // Re-load whenever the API token appears or disappears (login/logout).
   useEffect(() => {
     const check = () => {
@@ -301,16 +291,8 @@ export function StoreProvider({ children }) {
   const addMedia = useCallback(
     async (media) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const created = await mediaApi.create(mediaToApi(media));
-        const item = mediaFromApi(created);
-        update((d) => {
-          d.media.unshift(item);
-          return d;
-        });
-        return item;
-      }
-      const item = { id: uid("m"), ...media };
+      const created = await mediaApi.create(mediaToApi(media));
+      const item = mediaFromApi(created);
       update((d) => {
         d.media.unshift(item);
         return d;
@@ -323,21 +305,14 @@ export function StoreProvider({ children }) {
   const updateMedia = useCallback(
     async (id, patch) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const updated = await mediaApi.patch(id, mediaPatchToApi(patch));
-        const item = mediaFromApi(updated);
-        update((d) => {
-          const i = d.media.findIndex((m) => m.id === String(id));
-          if (i >= 0) d.media[i] = item;
-          return d;
-        });
-        return item;
-      }
+      const updated = await mediaApi.patch(id, mediaPatchToApi(patch));
+      const item = mediaFromApi(updated);
       update((d) => {
-        const i = d.media.findIndex((m) => m.id === id);
-        if (i >= 0) d.media[i] = { ...d.media[i], ...patch };
+        const i = d.media.findIndex((m) => m.id === String(id));
+        if (i >= 0) d.media[i] = item;
         return d;
       });
+      return item;
     },
     [update],
   );
@@ -345,9 +320,7 @@ export function StoreProvider({ children }) {
   const deleteMedia = useCallback(
     async (id) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        await mediaApi.remove(id);
-      }
+      await mediaApi.remove(id);
       update((d) => {
         d.media = d.media.filter((m) => m.id !== String(id));
         return d;
@@ -359,21 +332,20 @@ export function StoreProvider({ children }) {
   const setEpisodeStatus = useCallback(
     async (mediaId, episodeId, status) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        await episodeApi.toggle(episodeId, status);
-        // Refresh just this item so season/series rollups stay authoritative.
-        try {
-          const fresh = mediaFromApi(await mediaApi.get(mediaId));
-          update((d) => {
-            const i = d.media.findIndex((m) => m.id === String(mediaId));
-            if (i >= 0) d.media[i] = fresh;
-            return d;
-          });
-          return;
-        } catch {
-          /* fall through to optimistic update */
-        }
+      await episodeApi.toggle(episodeId, status);
+      // Refresh just this item so season/series rollups stay authoritative.
+      try {
+        const fresh = mediaFromApi(await mediaApi.get(mediaId));
+        update((d) => {
+          const i = d.media.findIndex((m) => m.id === String(mediaId));
+          if (i >= 0) d.media[i] = fresh;
+          return d;
+        });
+        return;
+      } catch {
+        /* fall through to optimistic update */
       }
+      // Re-reading the title failed: at least show the new status.
       update((d) => {
         const m = d.media.find((x) => x.id === mediaId);
         if (!m || !m.seasons) return d;
@@ -391,12 +363,9 @@ export function StoreProvider({ children }) {
   );
 
   // ================= Series: seasons and episodes from IMDb =================
-  // Both need the backend (the scraper lives there).
   const refreshSeasons = useCallback(
     async (mediaId) => {
       assertWritable();
-      if (modeRef.current !== "api")
-        throw new Error("Loading seasons from IMDb needs the backend.");
       const data = await seriesApi.refreshSeasons(mediaId);
       const fresh = mediaFromApi(data.series);
       update((d) => {
@@ -412,8 +381,6 @@ export function StoreProvider({ children }) {
   const fetchSeasonEpisodes = useCallback(
     async (mediaId, seasonId) => {
       assertWritable();
-      if (modeRef.current !== "api")
-        throw new Error("Loading episodes from IMDb needs the backend.");
       const data = await seriesApi.fetchSeason(seasonId);
       const season = seasonFromApi(data.season);
       update((d) => {
@@ -424,6 +391,7 @@ export function StoreProvider({ children }) {
         m.watch_status = data.series.watch_status;
         m.imdb_rating = data.series.imdb_rating;
         m.episodes_total = data.series.episodes_total;
+        if (data.files) m.files = data.files.map(fileFromApi);
         return d;
       });
       return {
@@ -435,19 +403,46 @@ export function StoreProvider({ children }) {
     [update],
   );
 
+  const assignEpisodeFile = useCallback(
+    async (mediaId, payload) => {
+      assertWritable();
+      const fresh = mediaFromApi(await seriesApi.assignFile(mediaId, payload));
+      update((d) => {
+        const i = d.media.findIndex((m) => m.id === String(mediaId));
+        if (i >= 0) d.media[i] = fresh;
+        return d;
+      });
+    },
+    [update],
+  );
+
+  // The user's own answer for each file; null goes back to the scan's.
+  const setSubtitle = useCallback(
+    async (mediaId, fileIds, lang, has) => {
+      assertWritable();
+      for (const file of fileIds) {
+        const fresh = mediaFromApi(
+          await mediaApi.subtitleTick(mediaId, {
+            file: Number(file),
+            lang,
+            has,
+          }),
+        );
+        update((d) => {
+          const i = d.media.findIndex((m) => m.id === String(mediaId));
+          if (i >= 0) d.media[i] = fresh;
+          return d;
+        });
+      }
+    },
+    [update],
+  );
+
   // ================= Genre CRUD =================
   const addGenre = useCallback(
     async (g) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = genreFromApi(await genreApi.create(genreToApi(g)));
-        update((d) => {
-          d.genres.push(item);
-          return d;
-        });
-        return item;
-      }
-      const item = { id: uid("g"), ...g };
+      const item = genreFromApi(await genreApi.create(genreToApi(g)));
       update((d) => {
         d.genres.push(item);
         return d;
@@ -459,18 +454,10 @@ export function StoreProvider({ children }) {
   const updateGenre = useCallback(
     async (id, patch) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = genreFromApi(await genreApi.update(id, genreToApi(patch)));
-        update((d) => {
-          const i = d.genres.findIndex((x) => x.id === String(id));
-          if (i >= 0) d.genres[i] = { ...d.genres[i], ...item };
-          return d;
-        });
-        return;
-      }
+      const item = genreFromApi(await genreApi.update(id, genreToApi(patch)));
       update((d) => {
-        const i = d.genres.findIndex((x) => x.id === id);
-        if (i >= 0) d.genres[i] = { ...d.genres[i], ...patch };
+        const i = d.genres.findIndex((x) => x.id === String(id));
+        if (i >= 0) d.genres[i] = { ...d.genres[i], ...item };
         return d;
       });
     },
@@ -479,12 +466,10 @@ export function StoreProvider({ children }) {
   const deleteGenre = useCallback(
     async (id) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        try {
-          await genreApi.remove(id);
-        } catch {
-          /* still drop locally so UI stays consistent on stale deletes */
-        }
+      try {
+        await genreApi.remove(id);
+      } catch {
+        /* still drop locally so UI stays consistent on stale deletes */
       }
       update((d) => {
         d.genres = d.genres.filter(
@@ -504,15 +489,7 @@ export function StoreProvider({ children }) {
   const addPerson = useCallback(
     async (p) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = personFromApi(await personApi.create(personToApi(p)));
-        update((d) => {
-          d.persons.push(item);
-          return d;
-        });
-        return item;
-      }
-      const item = { id: uid("p"), ...p };
+      const item = personFromApi(await personApi.create(personToApi(p)));
       update((d) => {
         d.persons.push(item);
         return d;
@@ -524,20 +501,12 @@ export function StoreProvider({ children }) {
   const updatePerson = useCallback(
     async (id, patch) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = personFromApi(
-          await personApi.update(id, personToApi(patch)),
-        );
-        update((d) => {
-          const i = d.persons.findIndex((x) => x.id === String(id));
-          if (i >= 0) d.persons[i] = { ...d.persons[i], ...item };
-          return d;
-        });
-        return;
-      }
+      const item = personFromApi(
+        await personApi.update(id, personToApi(patch)),
+      );
       update((d) => {
-        const i = d.persons.findIndex((x) => x.id === id);
-        if (i >= 0) d.persons[i] = { ...d.persons[i], ...patch };
+        const i = d.persons.findIndex((x) => x.id === String(id));
+        if (i >= 0) d.persons[i] = { ...d.persons[i], ...item };
         return d;
       });
     },
@@ -546,12 +515,10 @@ export function StoreProvider({ children }) {
   const deletePerson = useCallback(
     async (id) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        try {
-          await personApi.remove(id);
-        } catch {
-          /* ignore stale deletes */
-        }
+      try {
+        await personApi.remove(id);
+      } catch {
+        /* ignore stale deletes */
       }
       update((d) => {
         d.persons = d.persons.filter((x) => x.id !== String(id));
@@ -567,77 +534,60 @@ export function StoreProvider({ children }) {
   );
 
   // ================= Hard drive CRUD =================
-  const addHardDrive = useCallback(
-    async (h) => {
-      assertWritable();
-      if (modeRef.current === "api") {
-        const item = driveFromApi(await driveApi.create(driveToApi(h)));
-        update((d) => {
-          d.hardDrives.push(item);
-          return d;
-        });
-        return item;
-      }
-      const item = { id: uid("hd"), ...h };
+  const putDrive = useCallback(
+    (item) =>
       update((d) => {
-        d.hardDrives.push(item);
+        const i = d.hardDrives.findIndex((x) => x.id === item.id);
+        if (i >= 0) d.hardDrives[i] = item;
+        else d.hardDrives.push(item);
         return d;
-      });
-      return item;
-    },
+      }),
     [update],
+  );
+  const registerDrive = useCallback(
+    async (payload) => {
+      assertWritable();
+      putDrive(driveFromApi(await driveApi.register(payload)));
+    },
+    [putDrive],
+  );
+  const bindDrive = useCallback(
+    async (id, payload) => {
+      assertWritable();
+      putDrive(driveFromApi(await driveApi.bind(id, payload)));
+    },
+    [putDrive],
   );
   const updateHardDrive = useCallback(
     async (id, patch) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = driveFromApi(await driveApi.update(id, driveToApi(patch)));
-        update((d) => {
-          const i = d.hardDrives.findIndex((x) => x.id === String(id));
-          if (i >= 0) d.hardDrives[i] = { ...d.hardDrives[i], ...item };
-          return d;
-        });
-        return;
-      }
-      update((d) => {
-        const i = d.hardDrives.findIndex((x) => x.id === id);
-        if (i >= 0) d.hardDrives[i] = { ...d.hardDrives[i], ...patch };
-        return d;
-      });
+      putDrive(
+        driveFromApi(await driveApi.update(id, driveToApi(patch))),
+      );
     },
-    [update],
+    [putDrive],
   );
   const deleteHardDrive = useCallback(
     async (id) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        try {
-          await driveApi.remove(id);
-        } catch {
-          /* ignore stale deletes */
-        }
-      }
-      update((d) => {
-        d.hardDrives = d.hardDrives.filter((x) => x.id !== String(id));
-        return d;
-      });
+      await driveApi.remove(id);
+      // Reload: the drive's files changed with it.
+      setHydrateTick((x) => x + 1);
     },
-    [update],
+    [],
   );
+  // Ask the computer which drives are plugged in right now.
+  const refreshDrives = useCallback(async () => {
+    assertWritable();
+    const drives = (await driveApi.refresh()).map(driveFromApi);
+    update((d) => ({ ...d, hardDrives: drives }));
+  }, [update]);
 
   // ================= Tag CRUD =================
   const addTag = useCallback(
     async (t) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = tagFromApi(await tagApi.create(tagToApi(t)));
-        update((d) => {
-          d.tags.push(item);
-          return d;
-        });
-        return item;
-      }
-      const item = { id: uid("t"), ...t };
+      const item = tagFromApi(await tagApi.create(tagToApi(t)));
       update((d) => {
         d.tags.push(item);
         return d;
@@ -649,18 +599,10 @@ export function StoreProvider({ children }) {
   const updateTag = useCallback(
     async (id, patch) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = tagFromApi(await tagApi.update(id, tagToApi(patch)));
-        update((d) => {
-          const i = d.tags.findIndex((x) => x.id === String(id));
-          if (i >= 0) d.tags[i] = { ...d.tags[i], ...item };
-          return d;
-        });
-        return;
-      }
+      const item = tagFromApi(await tagApi.update(id, tagToApi(patch)));
       update((d) => {
-        const i = d.tags.findIndex((x) => x.id === id);
-        if (i >= 0) d.tags[i] = { ...d.tags[i], ...patch };
+        const i = d.tags.findIndex((x) => x.id === String(id));
+        if (i >= 0) d.tags[i] = { ...d.tags[i], ...item };
         return d;
       });
     },
@@ -669,12 +611,10 @@ export function StoreProvider({ children }) {
   const deleteTag = useCallback(
     async (id) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        try {
-          await tagApi.remove(id);
-        } catch {
-          /* ignore stale deletes */
-        }
+      try {
+        await tagApi.remove(id);
+      } catch {
+        /* ignore stale deletes */
       }
       update((d) => {
         d.tags = d.tags.filter((x) => x.id !== String(id));
@@ -690,9 +630,7 @@ export function StoreProvider({ children }) {
   const bulkAddTags = useCallback(
     async (mediaIds, tagIds) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        await mediaApi.bulkAddTags(mediaIds, tagIds.map(Number));
-      }
+      await mediaApi.bulkAddTags(mediaIds, tagIds.map(Number));
       update((d) => {
         d.media = d.media.map((m) =>
           mediaIds.includes(m.id)
@@ -712,9 +650,7 @@ export function StoreProvider({ children }) {
   const bulkDeleteMedia = useCallback(
     async (ids) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        await mediaApi.bulkDelete(ids);
-      }
+      await mediaApi.bulkDelete(ids);
       update((d) => {
         d.media = d.media.filter((m) => !ids.includes(m.id));
         return d;
@@ -725,9 +661,7 @@ export function StoreProvider({ children }) {
   const bulkAddGenres = useCallback(
     async (ids, genreIds) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        await mediaApi.bulkAddGenres(ids, genreIds.map(Number));
-      }
+      await mediaApi.bulkAddGenres(ids, genreIds.map(Number));
       update((d) => {
         d.media = d.media.map((m) =>
           ids.includes(m.id)
@@ -745,9 +679,7 @@ export function StoreProvider({ children }) {
   const bulkMoveFiles = useCallback(
     async (ids, hardDriveId) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        await mediaApi.bulkMoveFiles(ids, Number(hardDriveId));
-      }
+      await mediaApi.bulkMoveFiles(ids, Number(hardDriveId));
       update((d) => {
         d.media = d.media.map((m) =>
           ids.includes(m.id)
@@ -769,26 +701,13 @@ export function StoreProvider({ children }) {
   const toggleWatch = useCallback(
     async (id) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = mediaFromApi(await mediaApi.toggleWatch(id));
-        update((d) => {
-          const i = d.media.findIndex((m) => m.id === String(id));
-          if (i >= 0) d.media[i] = item;
-          return d;
-        });
-        return item;
-      }
-      let toggled = null;
+      const item = mediaFromApi(await mediaApi.toggleWatch(id));
       update((d) => {
-        const m = d.media.find((x) => x.id === id);
-        if (m) {
-          m.watch_status =
-            m.watch_status === "watched" ? "unwatched" : "watched";
-          toggled = m;
-        }
+        const i = d.media.findIndex((m) => m.id === String(id));
+        if (i >= 0) d.media[i] = item;
         return d;
       });
-      return toggled;
+      return item;
     },
     [update],
   );
@@ -796,32 +715,18 @@ export function StoreProvider({ children }) {
   const setWatchlist = useCallback(
     async (id, context) => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const item = mediaFromApi(await mediaApi.setWatchlist(id, context));
-        update((d) => {
-          const i = d.media.findIndex((m) => m.id === String(id));
-          if (i >= 0) d.media[i] = item;
-          return d;
-        });
-        return item;
-      }
-      let patched = null;
+      const item = mediaFromApi(await mediaApi.setWatchlist(id, context));
       update((d) => {
-        const m = d.media.find((x) => x.id === id);
-        if (m) {
-          m.watchlist_context = context;
-          m.watchlist_added_at =
-            context && context !== "none" ? new Date().toISOString() : null;
-          patched = m;
-        }
+        const i = d.media.findIndex((m) => m.id === String(id));
+        if (i >= 0) d.media[i] = item;
         return d;
       });
-      return patched;
+      return item;
     },
     [update],
   );
 
-  // ================= Sync / import / bulk import =================
+  // ================= Offline copy and bulk import =================
   // Reload everything from the backend and store it as the offline copy.
   const syncLocalFromBackend = useCallback(async () => {
     const result = await load();
@@ -841,79 +746,23 @@ export function StoreProvider({ children }) {
     }
   }, []);
 
-  const importData = useCallback((data) => {
-    assertWritable();
-    if (data && typeof data === "object") {
-      setDb((prev) => {
-        const next = { ...emptyDb(), ...structuredClone(data) };
-        return migrate(next) || next;
-      });
-      setMode("local");
-    }
-  }, []);
-
   // Merge a list of parsed rows into the catalog.
   // mode: "create" | "skip" | "update" (on imdb_id / title+year duplicates)
   const bulkImportMedia = useCallback(
     async (rows, mode = "create") => {
       assertWritable();
-      if (modeRef.current === "api") {
-        const res = await bulkApi.import(rows, mode);
-        // Pull the affected items back from the server.
-        try {
-          const media = await mediaApi.list();
-          update((d) => ({ ...d, media: media.map(mediaFromApi) }));
-        } catch {
-          /* keep optimistic counts if refresh fails */
-        }
-        return {
-          created: res.created ?? 0,
-          updated: res.updated ?? 0,
-          skipped: res.skipped ?? 0,
-          total: res.total ?? rows.length,
-        };
-      }
-      let created = 0;
-      let updated = 0;
-      let skipped = 0;
-      update((d) => {
-        for (const row of rows) {
-          const normTitle = (row.title_english || "").toLowerCase().trim();
-          const dupIdx = d.media.findIndex(
-            (m) =>
-              (row.imdb_id && m.imdb_id === row.imdb_id) ||
-              (normTitle &&
-                m.title_english?.toLowerCase().trim() === normTitle &&
-                (row.release_year == null ||
-                  m.release_year === Number(row.release_year))),
-          );
-          if (dupIdx >= 0) {
-            if (mode === "update") {
-              d.media[dupIdx] = {
-                ...d.media[dupIdx],
-                ...row,
-                id: d.media[dupIdx].id,
-              };
-              updated++;
-            } else {
-              skipped++;
-            }
-          } else {
-            d.media.unshift({
-              id: uid("m"),
-              files: [],
-              seasons: [],
-              ...emptyMediaDefaults(),
-              ...row,
-            });
-            created++;
-          }
-        }
-        return d;
-      });
-      return { created, updated, skipped, total: rows.length };
+      const res = await bulkApi.import(rows, mode);
+      // Reload: an import can add titles, genres and tags.
+      setHydrateTick((x) => x + 1);
+      return {
+        created: res.created ?? 0,
+        updated: res.updated ?? 0,
+        skipped: res.skipped ?? 0,
+        total: res.total ?? rows.length,
+        errors: res.errors ?? [],
+      };
     },
-    [update],
+    [],
   );
 
   const value = {
@@ -928,6 +777,8 @@ export function StoreProvider({ children }) {
     setEpisodeStatus,
     refreshSeasons,
     fetchSeasonEpisodes,
+    assignEpisodeFile,
+    setSubtitle,
     toggleWatch,
     setWatchlist,
     addGenre,
@@ -936,7 +787,9 @@ export function StoreProvider({ children }) {
     addPerson,
     updatePerson,
     deletePerson,
-    addHardDrive,
+    registerDrive,
+    bindDrive,
+    refreshDrives,
     updateHardDrive,
     deleteHardDrive,
     addTag,
@@ -948,7 +801,6 @@ export function StoreProvider({ children }) {
     bulkMoveFiles,
     bulkImportMedia,
     syncLocalFromBackend,
-    importData,
     // offline copy
     readOnly: mode === "offline",
     snapshotMeta,

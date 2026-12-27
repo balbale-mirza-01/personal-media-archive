@@ -6,10 +6,13 @@ already uses in localStorage today.
 """
 import re
 
+from django.db import transaction
 from django.utils import timezone
+from django.db.models import Count
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+from . import subtitles
 from .models import (
     Credit,
     Episode,
@@ -25,13 +28,38 @@ from .models import (
 
 class HardDriveSerializer(serializers.ModelSerializer):
     id = serializers.CharField(read_only=True)
+    # Scanned files not linked to a title yet.
+    waiting_files = serializers.SerializerMethodField()
+    # The title folders added from scans, so they can be listed offline too.
+    folders = serializers.SerializerMethodField()
+
+    def get_folders(self, drive):
+        return [{
+            "id": str(f.id), "relative_path": f.relative_path, "kind": f.kind,
+            "state": f.state, "present": f.present,
+            "media_item_id": str(f.media_item_id) if f.media_item_id else None,
+            "parsed_title": f.parsed_title, "parsed_year": f.parsed_year,
+            "file_count": f.file_count,
+        } for f in drive.folders.annotate(file_count=Count("files"))
+                                .order_by("relative_path")]
+
+    def get_waiting_files(self, drive):
+        return drive.files.filter(media_item=None).count()
 
     class Meta:
         model = HardDrive
         fields = [
             "id", "label", "name", "mount_path", "is_connected",
-            "total_size_gb", "free_size_gb", "created_at", "updated_at",
+            "total_size_gb", "free_size_gb", "volume_serial", "volume_label",
+            "library_root", "last_scan_at", "created_at", "updated_at",
+            "waiting_files", "folders",
         ]
+        # Set by registering the drive, not typed in.
+        read_only_fields = [
+            "mount_path", "is_connected", "total_size_gb", "free_size_gb",
+            "volume_serial", "volume_label", "library_root", "last_scan_at",
+        ]
+        validators = []  # the volume/folder rule is checked in drives.bind
 
 
 class GenreSerializer(serializers.ModelSerializer):
@@ -57,7 +85,7 @@ class GenreSerializer(serializers.ModelSerializer):
     class Meta:
         model = Genre
         fields = [
-            "id", "imdb_genre_id", "name", "genre_type",
+            "id", "imdb_genre_id", "name", "description", "genre_type",
             "parent_genre_id", "created_at", "updated_at",
         ]
 
@@ -79,7 +107,8 @@ class PersonSerializer(serializers.ModelSerializer):
         fields = [
             "id", "imdb_person_id", "first_name", "last_name", "full_name",
             "original_name",
-            "roles", "bio", "profile_image_url", "created_at", "updated_at",
+            "roles", "bio", "profile_image_url", "birth_date", "death_date",
+            "nationality", "created_at", "updated_at",
         ]
         extra_kwargs = {
             "first_name": {"allow_blank": False},
@@ -138,6 +167,7 @@ class SeasonSerializer(serializers.ModelSerializer):
 
 class MediaFileSerializer(serializers.ModelSerializer):
     id = serializers.CharField(read_only=True)
+    subtitles = serializers.SerializerMethodField()
     hard_drive_id = serializers.PrimaryKeyRelatedField(
         source="hard_drive", queryset=HardDrive.objects.all(),
         allow_null=True, required=False,
@@ -148,8 +178,16 @@ class MediaFileSerializer(serializers.ModelSerializer):
         fields = [
             "id", "file_path", "file_name", "file_size_bytes", "quality",
             "source", "codec", "version_tag", "is_multi_part", "part_number",
-            "hard_drive_id", "episode",
+            "hard_drive_id", "episode", "missing_since",
+            "season_number", "episode_number", "last_episode_number",
+            "subtitle_files", "subtitle_ticks", "subtitles",
         ]
+        read_only_fields = [  # set by the drive scan and by their own actions
+            "missing_since", "season_number", "episode_number", "last_episode_number",
+            "subtitle_files", "subtitle_ticks"]
+
+    def get_subtitles(self, obj):
+        return subtitles.available(obj)
 
 
 class MediaItemSerializer(serializers.ModelSerializer):
@@ -187,11 +225,12 @@ class MediaItemSerializer(serializers.ModelSerializer):
             "imdb_rating", "imdb_votes", "personal_rating", "episodes_total",
             "watch_status", "watchlist_context", "watchlist_added_at",
             "parents_guide", "parents_guide_notes", "parental_notes", "notes",
+            "imdb_genres", "details_fetched_at",
             "files", "seasons", "season_payloads",
             "file_payloads", "credit_payloads",
             "created_at", "updated_at",
         ]
-        read_only_fields = ["episodes_total"]
+        read_only_fields = ["episodes_total", "imdb_genres", "details_fetched_at"]
 
     def _apply_relations(self, instance):
         initial = self.initial_data or {}
@@ -211,39 +250,82 @@ class MediaItemSerializer(serializers.ModelSerializer):
             self._sync_credits(instance, cpayload)
 
     def _sync_files(self, instance, payloads):
-        """Replace the item's physical file rows from a nested payload."""
+        """Make the item's file rows match a nested payload, row by row.
+
+        A row is matched by id, else by drive and path, and updated in place,
+        so what the scanner stored on it survives a save. A field the payload
+        leaves out keeps its value. Rows missing from the payload are deleted.
+        """
         episode_map = {}
         for season in instance.seasons.prefetch_related("episodes"):
             for ep in season.episodes.all():
                 episode_map[f"{season.season_number}x{ep.episode_number}"] = ep
-        instance.files.all().delete()
+        drive_ids = set(HardDrive.objects.values_list("id", flat=True))
+        remaining = {f.id: f for f in MediaFile.objects.filter(media_item=instance)}
+
+        def as_int(value):
+            try:
+                return int(value)
+            except (TypeError, ValueError):
+                return None
+
+        def fields_of(fdata):
+            found = {}
+            if "hard_drive_id" in fdata:
+                drive_id = as_int(fdata["hard_drive_id"])
+                found["hard_drive_id"] = drive_id if drive_id in drive_ids else None
+            for name in ("file_path", "file_name", "quality", "source", "codec"):
+                if name in fdata:
+                    found[name] = fdata[name] or ""
+            if "file_size_bytes" in fdata:
+                found["file_size_bytes"] = fdata["file_size_bytes"]
+            if "version_tag" in fdata:
+                tag = str(fdata["version_tag"] or "").lower()
+                found["version_tag"] = (
+                    tag if tag in dict(MediaFile.VERSION_TAG_CHOICES) else "")
+            if "is_multi_part" in fdata:
+                found["is_multi_part"] = bool(fdata["is_multi_part"])
+            if "part_number" in fdata:
+                found["part_number"] = fdata["part_number"] or 1
+            if fdata.get("episode_ref") in episode_map:  # e.g. "1x03"
+                found["episode"] = episode_map[fdata["episode_ref"]]
+            elif "episode" in fdata:
+                found["episode"] = Episode.objects.filter(
+                    pk=as_int(fdata["episode"]), season__media_item=instance).first()
+            return found
+
+        matched, unmatched = [], []
         for fdata in payloads:
-            ep_key = fdata.get("episode_ref")  # e.g. "1x03" (optional)
-            episode = None
-            if ep_key and ep_key in episode_map:
-                episode = episode_map[ep_key]
-            elif fdata.get("episode"):
-                try:
-                    episode = Episode.objects.get(pk=fdata["episode"])
-                except (Episode.DoesNotExist, ValueError, TypeError):
-                    episode = None
-            MediaFile.objects.create(
-                media_item=instance,
-                hard_drive_id=fdata.get("hard_drive_id"),
-                file_path=fdata.get("file_path", ""),
-                file_name=fdata.get("file_name", ""),
-                file_size_bytes=fdata.get("file_size_bytes"),
-                quality=fdata.get("quality", "") or "",
-                source=fdata.get("source", "") or "",
-                codec=fdata.get("codec", "") or "",
-                version_tag=(fdata.get("version_tag") or "").lower()
-                if (fdata.get("version_tag") or "").lower()
-                in dict(MediaFile.VERSION_TAG_CHOICES)
-                else "",
-                is_multi_part=bool(fdata.get("is_multi_part")),
-                part_number=fdata.get("part_number") or 1,
-                episode=episode,
-            )
+            row = remaining.pop(as_int(fdata.get("id")), None)
+            (matched if row else unmatched).append((row, fdata) if row else fdata)
+        new = []
+        for fdata in unmatched:
+            drive_id = as_int(fdata.get("hard_drive_id"))
+            path = fdata.get("file_path") or ""
+            row = next((f for f in remaining.values()
+                        if f.hard_drive_id == drive_id and f.file_path == path), None)
+            if row:
+                matched.append((remaining.pop(row.id), fdata))
+            else:
+                new.append(fdata)
+
+        # Delete first, so a new row can take over a removed row's place.
+        MediaFile.objects.filter(pk__in=remaining).delete()
+        for row, fdata in matched:
+            fields = fields_of(fdata)
+            moved = any(
+                name in fields and fields[name] != getattr(row, name)
+                for name in ("hard_drive_id", "file_path"))
+            if moved:  # edited by hand: the next scan has to find it again
+                row.folder, row.relative_path, row.missing_since = None, "", None
+                row.subtitle_files = []  # they were beside the old file
+            for name, value in fields.items():
+                setattr(row, name, value)
+            row.save()
+        for fdata in new:
+            fields = fields_of(fdata)
+            fields.setdefault("part_number", 1)
+            MediaFile.objects.create(media_item=instance, **fields)
 
     def _sync_credits(self, instance, payloads):
         """Replace cast/crew from [{person, role, character_name, order}]"""
@@ -367,8 +449,9 @@ class MediaItemSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.setdefault("watchlist_added_at", None)
-        instance = super().create(validated_data)
-        self._apply_relations(instance)
+        with transaction.atomic():
+            instance = super().create(validated_data)
+            self._apply_relations(instance)
         return instance
 
     def update(self, instance, validated_data):
@@ -382,8 +465,9 @@ class MediaItemSerializer(serializers.ModelSerializer):
         ):
             # Keep a date picked by the user; otherwise it was added now.
             validated_data["watchlist_added_at"] = timezone.now()
-        instance = super().update(instance, validated_data)
-        self._apply_relations(instance)
+        with transaction.atomic():
+            instance = super().update(instance, validated_data)
+            self._apply_relations(instance)
         return instance
 
 
@@ -410,12 +494,11 @@ class BulkImportRowSerializer(serializers.Serializer):
     mode = serializers.CharField(required=False, allow_blank=True)
 
     def validate(self, attrs):
-        if not attrs.get("title_en"):
-            if not attrs.get("title_english"):
-                raise serializers.ValidationError("title_en or title_english is required")
-            attrs["title_en"] = attrs.pop("title_english")
-        else:
-            attrs.pop("title_english", None)
+        if not attrs.get("title_en") and attrs.get("title_english"):
+            attrs["title_en"] = attrs["title_english"]
+        attrs.pop("title_english", None)
+        if not attrs.get("title_en") and not attrs.get("imdb_id"):
+            raise serializers.ValidationError("A title or an IMDb id is required")
         if attrs.get("year") is None and attrs.get("release_year") is not None:
             attrs["year"] = attrs.pop("release_year")
         else:

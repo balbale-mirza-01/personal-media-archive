@@ -3,6 +3,8 @@ import { NavLink, Link } from "react-router-dom";
 import {
   LayoutDashboard,
   Clapperboard,
+  Film,
+  Tv,
   ScanSearch,
   Tags,
   Users,
@@ -10,15 +12,20 @@ import {
   HardDrive,
   X,
   Bookmark,
+  FolderTree,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/lib/StoreContext";
+import { useReadOnly } from "@/lib/useReadOnly";
 
 const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/catalog", label: "Catalog", icon: Clapperboard },
+  { to: "/movies", label: "Movies", icon: Film },
+  { to: "/series", label: "Series", icon: Tv },
   { to: "/watchlist", label: "Watchlist", icon: Bookmark },
   { to: "/scan", label: "Scan & Import", icon: ScanSearch },
+  { to: "/library", label: "Library", icon: FolderTree },
   { to: "/genres", label: "Genres", icon: Tags },
   { to: "/persons", label: "Persons", icon: Users },
   { to: "/settings", label: "Settings & Backup", icon: Settings },
@@ -26,6 +33,7 @@ const nav = [
 
 export function Sidebar({ open, onClose }) {
   const { db } = useStore();
+  const { readOnly } = useReadOnly();
   const connected = db.hardDrives.filter((h) => h.is_connected).length;
 
   return (
@@ -38,7 +46,7 @@ export function Sidebar({ open, onClose }) {
       )}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar-background transition-transform lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar transition-transform lg:static lg:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
@@ -100,7 +108,7 @@ export function Sidebar({ open, onClose }) {
                   <span
                     className={cn(
                       "h-2 w-2 rounded-full",
-                      h.is_connected
+                      h.is_connected && !readOnly
                         ? "bg-emerald-500"
                         : "bg-slate-300 dark:bg-slate-600",
                     )}
@@ -109,7 +117,8 @@ export function Sidebar({ open, onClose }) {
               ))}
             </div>
             <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
-              {connected} connected · {db.media.length} titles
+              {readOnly ? "Connection unknown" : `${connected} connected`} ·{" "}
+              {db.media.length} titles
             </p>
           </div>
         </div>

@@ -16,15 +16,16 @@ import {
   User as UserIcon,
   Baby,
   Save,
-  FileVideo,
-  Layers,
   Tag,
   Shapes,
 } from "lucide-react";
 import { MediaFormModal } from "@/components/MediaFormModal";
 import { useStore } from "@/lib/StoreContext";
+import { previousPage } from "@/lib/backTarget";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { SeriesSection } from "@/components/SeriesSection";
+import { SubtitleBadges } from "@/components/Subtitles";
+import { FilesTab } from "@/components/FilesTab";
 import { WatchlistAddButton } from "@/components/WatchlistAddButton";
 import {
   QualityBadge,
@@ -36,7 +37,7 @@ import {
   TagBadge,
 } from "@/components/Badge";
 import { Stars, RatingPill } from "@/components/Stars";
-import { formatFileSize, seriesProgress, fullName } from "@/lib/store";
+import { seriesProgress, fullName } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const TABS = ["Overview", "Parents Guide", "Cast & Crew", "Physical Files"];
@@ -66,17 +67,31 @@ export default function MediaDetail() {
   const [tab, setTab] = useState("Overview");
   const [editing, setEditing] = useState(false);
   const media = db.media.find((m) => m.id === id);
+  const previous = previousPage();
+  // Opened directly (a bookmark, a new tab): the list of this kind of title.
+  const list =
+    media?.type === "series"
+      ? { path: "/series", name: "Series" }
+      : media
+        ? { path: "/movies", name: "Movies" }
+        : { path: "/catalog", name: "Catalog" };
+  const goBack = () =>
+    previous ? navigate(-1) : navigate(list.path, { replace: true });
+  const backLink = (
+    <button
+      type="button"
+      onClick={goBack}
+      className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400"
+    >
+      <ArrowLeft className="h-4 w-4" /> Back to {(previous || list).name}
+    </button>
+  );
 
   if (!media) {
     return (
       <div className="text-center py-20">
         <p className="text-slate-400 dark:text-slate-500">Title not found.</p>
-        <Link
-          to="/catalog"
-          className="mt-3 inline-flex items-center gap-1 text-teal-600 dark:text-teal-400 text-sm"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to catalog
-        </Link>
+        <div className="mt-3">{backLink}</div>
       </div>
     );
   }
@@ -90,19 +105,14 @@ export default function MediaDetail() {
   const handleDelete = () => {
     if (confirm(`Delete "${media.title_english}" from your archive?`)) {
       deleteMedia(media.id);
-      navigate("/catalog");
+      goBack();
     }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <Link
-          to="/catalog"
-          className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to catalog
-        </Link>
+        {backLink}
         <div className="flex items-center gap-3">
           <WatchlistAddButton media={media} />
           <button
@@ -174,6 +184,7 @@ export default function MediaDetail() {
                   to={`/catalog?quality=${encodeURIComponent(quality)}`}
                 />
               )}
+              <SubtitleBadges media={media} />
               <MpaBadge
                 mpa={media.mpa_rating}
                 to={
@@ -573,81 +584,6 @@ function PersonRow({ person, role }) {
       </div>
       <Badge tone="slate">{role}</Badge>
     </Link>
-  );
-}
-
-function FilesTab({ media, db }) {
-  return (
-    <div className="space-y-4">
-      <div className="rounded-xl border border-border bg-card overflow-hidden">
-        <div className="px-5 py-4 border-b border-border flex items-center gap-2">
-          <FileVideo className="h-4 w-4 text-teal-500" />
-          <h3 className="font-semibold text-foreground">Physical Files</h3>
-          <span className="ml-auto text-xs text-slate-500 dark:text-slate-400">
-            {media.files?.length || 0} file(s)
-          </span>
-        </div>
-        {media.files?.length ? (
-          <div className="divide-y divide-border">
-            {media.files.map((f) => {
-              const hd = db.hardDrives.find((h) => h.id === f.hard_drive_id);
-              return (
-                <div
-                  key={f.id}
-                  className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4"
-                >
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <span
-                      className={cn(
-                        "flex h-9 w-9 items-center justify-center rounded-lg",
-                        f.is_multi_part
-                          ? "bg-violet-50 text-violet-600 dark:bg-violet-500/10 dark:text-violet-400"
-                          : "bg-blue-50 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400",
-                      )}
-                    >
-                      {f.is_multi_part ? (
-                        <Layers className="h-4 w-4" />
-                      ) : (
-                        <FileVideo className="h-4 w-4" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-mono text-foreground truncate">
-                        {f.file_path}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 mt-1">
-                        {hd && <HardDriveBadge label={hd.label} id={hd.id} />}
-                        {f.version_tag && (
-                          <Badge tone="slate">{f.version_tag}</Badge>
-                        )}
-                        {f.is_multi_part && (
-                          <Badge tone="violet">Part {f.part_number}</Badge>
-                        )}
-                        {media.watch_status === "missing" && (
-                          <Badge tone="rose">Missing</Badge>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-foreground">
-                      {formatFileSize(f.file_size)}
-                    </p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">
-                      {hd?.is_connected ? "Drive connected" : "Drive offline"}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="px-5 py-8 text-sm text-slate-400 text-center">
-            No physical files recorded.
-          </p>
-        )}
-      </div>
-    </div>
   );
 }
 

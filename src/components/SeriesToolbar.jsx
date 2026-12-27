@@ -6,9 +6,17 @@ import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 
 // "12 of 73 episodes loaded (+1 un-aired)". IMDb's total counts episode 0,
 // which has no file and is not counted here, so it is taken off the total
-// once a loaded season shows it.
+// once a loaded season shows it. "Episode N" entries made for files in a
+// season that was never fetched are not counted as loaded.
 export function episodeSummary(media) {
-  const episodes = (media.seasons || []).flatMap((s) => s.episodes || []);
+  const episodes = (media.seasons || []).flatMap((s) =>
+    (s.episodes || []).filter(
+      (e) =>
+        s.episodes_synced_at ||
+        e.imdb_id ||
+        e.title !== `Episode ${e.episode_number}`,
+    ),
+  );
   const unaired = episodes.filter((e) => e.episode_number === 0).length;
   const loaded = episodes.length - unaired;
   const total =

@@ -14,7 +14,8 @@ class UpgradeExistingDatabaseTests(TransactionTestCase):
         return executor.loader.project_state(targets).apps
 
     def tearDown(self):
-        self.migrate(self.after)  # leave the test database fully migrated
+        # leave the test database fully migrated
+        self.migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
         super().tearDown()
 
     def test_old_rows_survive_and_blank_genre_ids_become_null(self):

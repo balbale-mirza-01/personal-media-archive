@@ -22,6 +22,7 @@ import os
 import re
 
 from django.db import transaction
+from django.utils import timezone
 
 from .imdb import adapter
 from .imdb_client import get_title_details
@@ -40,9 +41,13 @@ from .selectors import recompute_season, recompute_series
 
 log = logging.getLogger(__name__)
 
-# Real IMDb interest ids look like in0000001. Older versions of this app
-# invented ids such as in4821937; those may be replaced by a real one.
-INVENTED_GENRE_ID = re.compile(r"^in[1-9]\d{6}$")
+# Real IMDb interest ids are small numbers such as in0000162. Older versions of
+# this app invented others (in4821937, in0456789), which are not real.
+REAL_GENRE_ID = re.compile(r"^in000\d{4}$")
+
+
+def is_invented_genre_id(imdb_genre_id):
+    return bool(imdb_genre_id) and not REAL_GENRE_ID.match(imdb_genre_id)
 
 
 def _split_name(name):
@@ -97,20 +102,21 @@ def _get_person(nm, name, extra=None):
 
 
 def _link_drive(file_path):
-    norm = os.path.abspath(file_path)
+    norm = os.path.normcase(os.path.abspath(file_path))
     for drive in HardDrive.objects.exclude(mount_path=""):
-        mount = os.path.abspath(os.path.expanduser(drive.mount_path))
-        if norm == mount or norm.startswith(mount + os.sep):
+        mount = os.path.normcase(os.path.abspath(os.path.expanduser(drive.mount_path)))
+        # A drive root ("E:\\") already ends with the separator.
+        if norm == mount or norm.startswith(os.path.join(mount, "")):
             return drive
     return None
 
 
 def _add_credits(item, details):
-    """Write director/creator/actor Credit rows (+ character names) and keep
+    """Write director/creator/writer/actor Credit rows (+ character names) and keep
     Person.roles in sync. Idempotent: existing rows are updated, not duplicated."""
     order = 0
     for role_key, role in (("directors", "director"), ("creators", "creator"),
-                           ("stars", "actor")):
+                           ("writers", "writer"), ("stars", "actor")):
         for p in details.get(role_key) or []:
             person = _get_person(p.get("nm"), p.get("name"), extra=p)
             if not person:
@@ -151,7 +157,7 @@ def _resolve_genre(entry):
         genre = Genre.objects.filter(name__iexact=name).order_by("pk").first()
         if genre and imdb_gid and (
                 not genre.imdb_genre_id
-                or INVENTED_GENRE_ID.match(genre.imdb_genre_id)):
+                or is_invented_genre_id(genre.imdb_genre_id)):
             genre.imdb_genre_id = imdb_gid
             genre.save(update_fields=["imdb_genre_id", "updated_at"])
     if genre is None:
@@ -193,6 +199,14 @@ def _parents_guide_notes(details):
     return notes
 
 
+def _imdb_genre_lists(details):
+    return {
+        "genres": [g["name"] for g in details.get("genres") or []
+                   if g.get("genre_type") != "sub" and g.get("name")],
+        "interests": list(details.get("interests") or []),
+    }
+
+
 def _apply_details(item, details):
     """Copy verified IMDb metadata onto the item without clobbering user edits.
 
@@ -231,6 +245,11 @@ def _apply_details(item, details):
                 if v and not merged.get(k):
                     merged[k] = v
             fields["parents_guide_notes"] = merged
+
+    imdb_genres = _imdb_genre_lists(details)
+    if imdb_genres["genres"] or imdb_genres["interests"]:
+        fields["imdb_genres"] = imdb_genres
+    fields["details_fetched_at"] = timezone.now()
 
     for key, value in fields.items():
         setattr(item, key, value)
