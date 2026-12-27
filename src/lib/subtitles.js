@@ -9,6 +9,7 @@ export const LANGUAGES = [
 ];
 
 export const SUBTITLE_FILTERS = [
+  { value: "none", label: "No subtitle" },
   { value: "no_fa", label: "No Persian" },
   { value: "has_fa", label: "Has Persian" },
   { value: "no_en", label: "No English" },
@@ -45,6 +46,11 @@ export function titleSubtitles(media) {
 
 // A series with one episode lacking it counts as "No": there is one to find.
 export function matchesSubtitleFilter(media, value) {
+  // "No subtitle": a film, or an episode, with neither language.
+  if (value === "none")
+    return units(media).some((files) =>
+      LANGUAGES.every(({ code }) => !hasSubtitle(files, code)),
+    );
   const [want, code] = value.split("_");
   const counts = titleSubtitles(media)[code];
   if (!counts?.total) return false;
