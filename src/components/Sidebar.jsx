@@ -3,6 +3,8 @@ import { NavLink, Link } from "react-router-dom";
 import {
   LayoutDashboard,
   Clapperboard,
+  Film,
+  Tv,
   ScanSearch,
   Tags,
   Users,
@@ -18,6 +20,8 @@ import { useStore } from "@/lib/StoreContext";
 const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/catalog", label: "Catalog", icon: Clapperboard },
+  { to: "/movies", label: "Movies", icon: Film },
+  { to: "/series", label: "Series", icon: Tv },
   { to: "/watchlist", label: "Watchlist", icon: Bookmark },
   { to: "/scan", label: "Scan & Import", icon: ScanSearch },
   { to: "/library", label: "Library", icon: FolderTree },

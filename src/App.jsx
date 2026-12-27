@@ -11,6 +11,7 @@ import PageNotFound from "./lib/PageNotFound";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import ScrollToTop from "./components/ScrollToTop";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import { NavTrail } from "@/lib/backTarget";
 import { StoreProvider } from "@/lib/StoreContext";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { Layout } from "@/components/Layout";
@@ -63,7 +64,15 @@ const AuthenticatedApp = () => {
           >
             <Route element={<Layout />}>
               <Route path="/" element={<Home />} />
-              <Route path="/catalog" element={<Catalog />} />
+              <Route path="/catalog" element={<Catalog key="all" />} />
+              <Route
+                path="/movies"
+                element={<Catalog key="movie" type="movie" />}
+              />
+              <Route
+                path="/series"
+                element={<Catalog key="series" type="series" />}
+              />
               <Route path="/scan" element={<Scan />} />
               <Route path="/library" element={<Library />} />
               <Route path="/media/:id" element={<MediaDetail />} />
@@ -90,6 +99,7 @@ function App() {
       <QueryClientProvider client={queryClientInstance}>
         <Router>
           <ScrollToTop />
+          <NavTrail />
           <AuthenticatedApp />
         </Router>
         <Toaster />

@@ -53,10 +53,11 @@ function emptyMedia() {
 const nextNumber = (list, key) =>
   Math.max(0, ...list.map((x) => Number(x[key]) || 0)) + 1;
 
-export function MediaFormModal({ media, onClose }) {
+export function MediaFormModal({ media, defaultType, onClose }) {
   const { db, addMedia, updateMedia } = useStore();
   const [form, setForm] = useState(() => {
     const base = media ? structuredClone(media) : emptyMedia();
+    if (!media && defaultType) base.type = defaultType;
     if (Array.isArray(base.languages))
       base.languages = base.languages.join(", ");
     if (Array.isArray(base.countries))

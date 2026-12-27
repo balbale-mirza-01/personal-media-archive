@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { MediaFormModal } from "@/components/MediaFormModal";
 import { useStore } from "@/lib/StoreContext";
+import { previousPage } from "@/lib/backTarget";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { SeriesSection } from "@/components/SeriesSection";
 import { WatchlistAddButton } from "@/components/WatchlistAddButton";
@@ -66,17 +67,31 @@ export default function MediaDetail() {
   const [tab, setTab] = useState("Overview");
   const [editing, setEditing] = useState(false);
   const media = db.media.find((m) => m.id === id);
+  const previous = previousPage();
+  // Opened directly (a bookmark, a new tab): the list of this kind of title.
+  const list =
+    media?.type === "series"
+      ? { path: "/series", name: "Series" }
+      : media
+        ? { path: "/movies", name: "Movies" }
+        : { path: "/catalog", name: "Catalog" };
+  const goBack = () =>
+    previous ? navigate(-1) : navigate(list.path, { replace: true });
+  const backLink = (
+    <button
+      type="button"
+      onClick={goBack}
+      className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400"
+    >
+      <ArrowLeft className="h-4 w-4" /> Back to {(previous || list).name}
+    </button>
+  );
 
   if (!media) {
     return (
       <div className="text-center py-20">
         <p className="text-slate-400 dark:text-slate-500">Title not found.</p>
-        <Link
-          to="/catalog"
-          className="mt-3 inline-flex items-center gap-1 text-teal-600 dark:text-teal-400 text-sm"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to catalog
-        </Link>
+        <div className="mt-3">{backLink}</div>
       </div>
     );
   }
@@ -90,19 +105,14 @@ export default function MediaDetail() {
   const handleDelete = () => {
     if (confirm(`Delete "${media.title_english}" from your archive?`)) {
       deleteMedia(media.id);
-      navigate("/catalog");
+      goBack();
     }
   };
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <Link
-          to="/catalog"
-          className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600 dark:hover:text-teal-400"
-        >
-          <ArrowLeft className="h-4 w-4" /> Back to catalog
-        </Link>
+        {backLink}
         <div className="flex items-center gap-3">
           <WatchlistAddButton media={media} />
           <button

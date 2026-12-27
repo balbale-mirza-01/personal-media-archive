@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 const titles = {
   "/": "Dashboard",
   "/catalog": "Media Catalog",
+  "/movies": "Movies",
+  "/series": "Series",
   "/watchlist": "Watchlist",
   "/scan": "Scan & Import",
   "/library": "Library",
