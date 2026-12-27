@@ -9,8 +9,7 @@ from dataclasses import dataclass, field
 
 from .library_scan import (
     OTHER_VIDEO, VIDEO_EXTENSIONS, parse_episode, parse_season_folder)
-
-SUBTITLES = {".srt", ".ass", ".ssa", ".sub", ".idx", ".vtt", ".sup", ".smi"}
+from .subtitles import EXTENSIONS as SUBTITLES, follows
 
 
 class MergeError(Exception):
@@ -42,13 +41,6 @@ def named_season(stem):
     """The season a file's own name gives, never one taken from its folder."""
     season = parse_episode(stem, [])[0]
     return parse_season_folder(stem) if season is None else season
-
-
-def follows(stem, video_stem):
-    """True when a file named ``stem`` belongs to the video ``video_stem``."""
-    stem, video_stem = stem.casefold(), video_stem.casefold()
-    return stem == video_stem or (
-        stem.startswith(video_stem) and stem[len(video_stem)] in "._- ")
 
 
 def _units(source):

@@ -34,6 +34,8 @@ export const mediaApi = {
     api.post("/media-items/bulk-add-tags/", { ids, tag_ids }),
   bulkMoveFiles: (ids, hard_drive_id) =>
     api.post("/media-items/bulk-move-files/", { ids, hard_drive_id }),
+  subtitleTick: (id, payload) =>
+    api.post(`/media-items/${id}/subtitle-tick/`, payload),
   toggleWatch: (id) => api.post(`/media-items/${id}/toggle-watch/`, {}),
   setWatchlist: (id, context) =>
     api.post(`/media-items/${id}/watchlist/`, { context }),

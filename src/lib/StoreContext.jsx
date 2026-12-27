@@ -416,6 +416,28 @@ export function StoreProvider({ children }) {
     [update],
   );
 
+  // The user's own answer for each file; null goes back to the scan's.
+  const setSubtitle = useCallback(
+    async (mediaId, fileIds, lang, has) => {
+      assertWritable();
+      for (const file of fileIds) {
+        const fresh = mediaFromApi(
+          await mediaApi.subtitleTick(mediaId, {
+            file: Number(file),
+            lang,
+            has,
+          }),
+        );
+        update((d) => {
+          const i = d.media.findIndex((m) => m.id === String(mediaId));
+          if (i >= 0) d.media[i] = fresh;
+          return d;
+        });
+      }
+    },
+    [update],
+  );
+
   // ================= Genre CRUD =================
   const addGenre = useCallback(
     async (g) => {
@@ -756,6 +778,7 @@ export function StoreProvider({ children }) {
     refreshSeasons,
     fetchSeasonEpisodes,
     assignEpisodeFile,
+    setSubtitle,
     toggleWatch,
     setWatchlist,
     addGenre,

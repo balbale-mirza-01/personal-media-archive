@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from django.db import transaction
 from django.utils import timezone
 
-from . import drives, volumes
+from . import drives, subtitles, volumes
 from .episodes import link_series
 from .filename_parser import normalize_imdb_id, parse_filename
 from .models import MediaFile, MediaFolder
@@ -132,6 +132,7 @@ class Disk:
     tops: set = field(default_factory=set)  # casefolded "movies"/"series" that were read
     unreadable: list = field(default_factory=list)  # casefolded paths
     skipped: list = field(default_factory=list)
+    subtitles: list = field(default_factory=list)  # subtitle file paths
 
     def checked(self, path):
         """True when the scan really looked at ``path``."""
@@ -167,6 +168,8 @@ def _take(disk, group, entry, rel, folders, extras):
     elif ext in OTHER_VIDEO:
         reason = "video type not supported"
     elif ext not in VIDEO_EXTENSIONS:
+        if ext in subtitles.EXTENSIONS and not extras:
+            disk.subtitles.append(rel)
         return
     try:
         size = entry.stat().st_size
@@ -421,6 +424,7 @@ def _report(drive, disk):
 def _start(drive):
     disk = read_disk(library_path(drive))
     _sync_known(drive, disk)
+    subtitles.update(drive, disk)
     drive.last_scan_at = timezone.now()
     drive.save(update_fields=["last_scan_at", "updated_at"])
     return disk
@@ -538,6 +542,7 @@ def add(drive, paths):
             record.file_path = _absolute(disk, found.path)
             record.save()
         _link(row)
+    subtitles.update(drive, disk)  # for the files just added
     result = _report(drive, disk)
     result["done"] = {"added": added, "matched": linked, "not_found": not_found}
     return result

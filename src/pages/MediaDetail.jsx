@@ -26,6 +26,7 @@ import { useStore } from "@/lib/StoreContext";
 import { previousPage } from "@/lib/backTarget";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { SeriesSection } from "@/components/SeriesSection";
+import { SubtitleBadges, SubtitleToggles } from "@/components/Subtitles";
 import { WatchlistAddButton } from "@/components/WatchlistAddButton";
 import {
   QualityBadge,
@@ -38,6 +39,7 @@ import {
 } from "@/components/Badge";
 import { Stars, RatingPill } from "@/components/Stars";
 import { formatFileSize, seriesProgress, fullName } from "@/lib/store";
+import { LANGUAGES } from "@/lib/subtitles";
 import { cn } from "@/lib/utils";
 
 const TABS = ["Overview", "Parents Guide", "Cast & Crew", "Physical Files"];
@@ -184,6 +186,7 @@ export default function MediaDetail() {
                   to={`/catalog?quality=${encodeURIComponent(quality)}`}
                 />
               )}
+              <SubtitleBadges media={media} />
               <MpaBadge
                 mpa={media.mpa_rating}
                 to={
@@ -636,7 +639,25 @@ function FilesTab({ media, db }) {
                         {f.missing_since && (
                           <Badge tone="rose">Missing</Badge>
                         )}
+                        <SubtitleToggles mediaId={media.id} files={[f]} />
                       </div>
+                      {f.subtitle_files?.length > 0 && (
+                        <ul className="mt-1 space-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          {f.subtitle_files.map((s) => (
+                            <li key={s.name} className="break-all">
+                              <span className="font-mono">{s.name}</span>
+                              {" · "}
+                              {s.langs
+                                .map(
+                                  (code) =>
+                                    LANGUAGES.find((l) => l.code === code)
+                                      ?.name,
+                                )
+                                .join(", ") || "other or unknown language"}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   </div>
                   <div className="text-right">

@@ -17,6 +17,7 @@ import { MediaFormModal } from "@/components/MediaFormModal";
 import { ImportDialog } from "@/components/ImportDialog";
 import { BulkActions } from "@/components/BulkActions";
 import { fullName } from "@/lib/store";
+import { SUBTITLE_FILTERS, matchesSubtitleFilter } from "@/lib/subtitles";
 import { cn } from "@/lib/utils";
 
 const STATUSES = ["watched", "unwatched", "watching", "missing"];
@@ -51,11 +52,14 @@ function fromParams(sp) {
     quality: sp.get("quality") || "all",
     mpa: sp.get("mpa") || "all",
     person: sp.get("person") || "all",
+    subtitle: SUBTITLE_FILTERS.some((f) => f.value === sp.get("sub"))
+      ? sp.get("sub")
+      : "all",
   };
 }
 
 // The address holds the filters, so that "Back" brings the list back as it was.
-const PARAMS = { hardDrive: "hdd" };
+const PARAMS = { hardDrive: "hdd", subtitle: "sub" };
 const VIEWS = {
   movie: { of: "movies" },
   series: { of: "series" },
@@ -152,13 +156,18 @@ export default function Catalog({ type }) {
           (m.crew || []).some((c) => c.person_id === filters.person);
         if (!hasPerson) return false;
       }
+      if (
+        filters.subtitle !== "all" &&
+        !matchesSubtitleFilter(m, filters.subtitle)
+      )
+        return false;
       return true;
     });
   }, [db.media, search, filters]);
 
   const setF = (key, value) => setParams({ [PARAMS[key] || key]: value });
   const activeCount = Object.entries(filters).filter(
-    ([k, v]) => k !== "subtitle" && !(type && k === "type") && v !== "all",
+    ([k, v]) => !(type && k === "type") && v !== "all",
   ).length;
   const clearFilters = () =>
     setParams(
@@ -372,6 +381,12 @@ export default function Catalog({ type }) {
                 { value: "all", label: "All" },
                 ...qualities.map((q) => ({ value: q, label: q })),
               ]}
+            />
+            <FilterSelect
+              label="Subtitle"
+              value={filters.subtitle}
+              onChange={(v) => setF("subtitle", v)}
+              options={[{ value: "all", label: "All" }, ...SUBTITLE_FILTERS]}
             />
             <FilterSelect
               label="MPA Rating"

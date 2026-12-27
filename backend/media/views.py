@@ -13,14 +13,14 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from . import drives, episodes, fetch_queue, library_scan, match_queue, rename, volumes
+from . import drives, episodes, fetch_queue, library_scan, match_queue, rename, subtitles, volumes
 from .bulk_match import bulk_match_lines
 from .episodes import link_series
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
 from .models import (
-    Episode, Genre, HardDrive, MediaFile, MediaFolder, MediaItem, Person, Season, Tag,
+    Episode, FileOperation, Genre, HardDrive, MediaFile, MediaFolder, MediaItem, Person, Season, Tag,
 )
 from .permissions import IsLocalRequest
 from .scanner import scan_directory
@@ -561,6 +561,32 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         item = self.get_queryset().get(pk=item.pk)
         return Response(self.get_serializer(item).data)
 
+    @action(detail=True, methods=["post"], url_path="subtitle-tick")
+    def subtitle_tick(self, request, pk=None):
+        """The user's own answer: ``{file, lang: "fa"|"en", has: true|false|null}``.
+
+        null removes it, so the file goes back to what the scan found.
+        """
+        item = self.get_object()
+        data = request.data
+        lang, has = data.get("lang"), data.get("has")
+        if lang not in subtitles.LANGUAGES or "has" not in data or not (
+                has is None or isinstance(has, bool)):
+            return _bad_request("Choose a language and yes, no or automatic")
+        try:
+            file = item.files.get(pk=int(data.get("file")))
+        except (TypeError, ValueError, ObjectDoesNotExist):
+            return _bad_request("Choose a file of this title")
+        ticks = dict(file.subtitle_ticks or {})
+        if has is None:
+            ticks.pop(lang, None)
+        else:
+            ticks[lang] = has
+        file.subtitle_ticks = ticks
+        file.save(update_fields=["subtitle_ticks", "updated_at"])
+        item = self.get_queryset().get(pk=item.pk)
+        return Response(self.get_serializer(item).data)
+
     @action(detail=False, methods=["post"], url_path="bulk-delete")
     def bulk_delete(self, request):
         ids = request.data.get("ids", [])
@@ -594,7 +620,8 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         # A file given another drive by hand no longer matches what was scanned.
         files = MediaFile.objects.filter(media_item_id__in=ids)
         updated = files.exclude(hard_drive=drive).update(
-            hard_drive=drive, folder=None, relative_path="", missing_since=None)
+            hard_drive=drive, folder=None, relative_path="", missing_since=None,
+            subtitle_files=[])
         return Response({"moved": updated})
 
     @action(detail=True, methods=["post"], url_path="toggle-watch")
@@ -923,6 +950,14 @@ def snapshot(request):
     return Response(data)
 
 
+def _reread_subtitles(drive):
+    """Renaming changed the subtitle files' names too: list them again."""
+    try:
+        subtitles.refresh(drive)
+    except (drives.DriveError, OSError):
+        pass  # the next scan does it
+
+
 class RenameViewSet(viewsets.ViewSet):
     """Standard folder names (M8). Everything here looks at local disks."""
 
@@ -956,8 +991,9 @@ class RenameViewSet(viewsets.ViewSet):
         if drive is None or not wanted:
             return _bad_request("Choose a drive and at least one folder")
         try:
-            return Response(rename.apply(
-                drive, wanted, update=bool(request.data.get("update"))))
+            result = rename.apply(drive, wanted, update=bool(request.data.get("update")))
+            _reread_subtitles(drive)
+            return Response(result)
         except (drives.DriveError, rename.RenameError, OSError) as exc:
             return _bad_request(str(exc))
 
@@ -972,6 +1008,9 @@ class RenameViewSet(viewsets.ViewSet):
         except ValueError:
             return _bad_request("Choose a batch")
         try:
-            return Response(rename.undo(batch))
+            result = rename.undo(batch)
+            operation = FileOperation.objects.filter(batch_id=batch).first()
+            _reread_subtitles(operation.drive)
+            return Response(result)
         except (drives.DriveError, rename.RenameError, OSError) as exc:
             return _bad_request(str(exc))

@@ -349,6 +349,11 @@ class MediaFile(TimestampedModel):
     last_episode_number = models.PositiveIntegerField(null=True, blank=True)
     # Set when the user chose (or removed) the episode: nothing redoes it.
     episode_by_hand = models.BooleanField(default=False)
+    # Separate subtitle files found beside the video, set by the drive scan:
+    # [{"name": "Subs/x.srt", "langs": ["fa"]}].
+    subtitle_files = models.JSONField(default=list, blank=True)
+    # What the user said, per language: {"fa": true}. A scan never changes it.
+    subtitle_ticks = models.JSONField(default=dict, blank=True)
     missing_since = models.DateTimeField(null=True, blank=True)
 
     class Meta:

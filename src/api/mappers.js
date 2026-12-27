@@ -231,6 +231,9 @@ export function fileFromApi(f) {
     season_number: f.season_number ?? null,
     episode_number: f.episode_number ?? null,
     last_episode_number: f.last_episode_number ?? null,
+    subtitles: f.subtitles || {},
+    subtitle_files: f.subtitle_files || [],
+    subtitle_ticks: f.subtitle_ticks || {},
   };
 }
 

@@ -12,6 +12,7 @@ import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { Badge, HardDriveBadge } from "@/components/Badge";
 import { isOnDisk, mapEpisodeFiles } from "@/lib/episodeFiles";
+import { SubtitleToggles } from "@/components/Subtitles";
 
 export function SeriesTree({ media, fetcher }) {
   const { mode } = useStore();
@@ -176,12 +177,13 @@ function EpisodeFiles({ files, hasFiles, unaired }) {
 }
 
 function EpisodeRow({ mediaId, episode, files, hasFiles }) {
+  const present = (files || []).filter((f) => !f.missing_since);
   const { setEpisodeStatus } = useStore();
   const { ro } = useReadOnly();
   const unaired = isUnaired(episode);
   const watched = !unaired && episode.watch_status === "watched";
   return (
-    <div className="flex items-center gap-3 px-4 py-2.5 pl-12 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+    <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 pl-12 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
       <button
         disabled={unaired}
         title={unaired ? "Un-aired, no file expected" : undefined}
@@ -206,9 +208,12 @@ function EpisodeRow({ mediaId, episode, files, hasFiles }) {
       <span className="text-xs font-mono text-slate-400 dark:text-slate-500 w-8 shrink-0">
         E{String(episode.episode_number).padStart(2, "0")}
       </span>
-      <span className="text-sm text-foreground flex-1 truncate">
+      <span className="min-w-[10rem] flex-1 truncate text-sm text-foreground">
         {episode.title}
       </span>
+      {present.length > 0 && (
+        <SubtitleToggles mediaId={mediaId} files={present} />
+      )}
       <EpisodeFiles files={files} hasFiles={hasFiles} unaired={unaired} />
       {unaired && (
         <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
