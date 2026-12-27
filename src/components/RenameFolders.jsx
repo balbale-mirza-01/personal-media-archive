@@ -178,10 +178,7 @@ export function RenameFolders() {
           <p className={muted}>
             {plural(ready.length, "folder")} can be changed,{" "}
             {rows.length - ready.length} blocked. {plan.standard} already
-            standard
-            {plan.loose > 0 &&
-              `, ${plural(plan.loose, "loose file")} left for the merge step`}
-            . Only linked folders are listed.
+            standard. Only linked folders are listed.
           </p>
           {ready.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -251,9 +248,17 @@ function Row({ row, ticked, disabled, onToggle }) {
           >
             {row.title}
           </Link>
+          {row.merge && <Badge tone="teal">Merge</Badge>}
           {!ready && <Badge tone="rose">Blocked</Badge>}
         </div>
-        <p className="break-all font-mono text-xs text-slate-500">{row.path}</p>
+        {(row.sources || [row.path]).map((path) => (
+          <p
+            key={path}
+            className="break-all font-mono text-xs text-slate-500"
+          >
+            {path}
+          </p>
+        ))}
         {ready && (
           <p className="break-all font-mono text-sm text-foreground">
             → {row.new_name}
@@ -289,6 +294,32 @@ function Row({ row, ticked, disabled, onToggle }) {
               </details>
             );
           })}
+        {ready && row.merge && (
+          <>
+            <details className={muted}>
+              <summary className="cursor-pointer">
+                Move {plural(row.files.length, "file")}
+              </summary>
+              {row.files.map((f) => (
+                <p key={f.from} className="break-all pl-4 font-mono">
+                  {f.from} → {f.to}
+                </p>
+              ))}
+            </details>
+            {row.removed.length > 0 && (
+              <details className={muted}>
+                <summary className="cursor-pointer">
+                  Remove {plural(row.removed.length, "folder")} once empty
+                </summary>
+                {row.removed.map((path) => (
+                  <p key={path} className="break-all pl-4 font-mono">
+                    {path}
+                  </p>
+                ))}
+              </details>
+            )}
+          </>
+        )}
         {ready && row.dropped.length > 0 && (
           <p className="text-xs text-amber-700 dark:text-amber-400">
             Left out to keep the path short enough: {row.dropped.join(", ")}
@@ -343,7 +374,12 @@ function Batch({ batch, busy, onUndo }) {
             key={i}
             className="mt-1 break-all font-mono text-xs text-slate-500"
           >
-            [{o.status}] {o.kind === "mkdir" ? "new folder " : ""}
+            [{o.status}]{" "}
+            {o.kind === "mkdir"
+              ? "new folder "
+              : o.kind === "rmdir"
+                ? "removed empty folder "
+                : ""}
             {o.source}
             {o.target && ` → ${o.target}`}
             {o.error && ` (${o.error})`}

@@ -286,13 +286,6 @@ class RenameTests(TestCase):
         done = self.apply(rows.values())
         self.assertFalse(any(r["ok"] for r in done["results"]))
 
-    def test_two_folders_of_a_title_wait_for_merge(self):
-        self.write("Movies/Matrix copy/m.mkv")
-        self.client.post(f"/api/hard-drives/{self.drive.id}/add/",
-                         {"paths": ["Movies/Matrix copy"]}, format="json")
-        self.link("Movies/Matrix copy", MediaItem.objects.get(imdb_id="tt0133093"))
-        self.assertIn("Needs merge", self.rows()[FILM]["reason"])
-
     def test_path_limit_counts_the_files_inside(self):
         row = self.rows()[FILM]
         longest = len(os.path.join(str(self.root), "Movies", FILM_NEW, "matrix.mkv"))
