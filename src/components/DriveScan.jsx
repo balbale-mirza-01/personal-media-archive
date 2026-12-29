@@ -32,6 +32,36 @@ const STATUS = {
   known: { label: "In library, will be linked", tone: "violet" },
 };
 
+// Losses older than the last scan show only under "Missing".
+const visibleFiles = (item, filter) =>
+  filter === "missing"
+    ? item.files
+    : item.files.filter((f) => f.status !== "missing" || f.new_loss);
+
+// A folder that holds nothing but old news is left out.
+const inView = (item, filter) =>
+  !item.files.length || visibleFiles(item, filter).length > 0;
+
+// The report without the records that were just forgotten.
+function without(result, ids) {
+  const items = result.items
+    .map((item) => ({
+      ...item,
+      files: item.files.filter((f) => !ids.has(f.id)),
+    }))
+    .filter((item) => item.files.length || item.status !== "missing");
+  const missing = items.flatMap((i) =>
+    i.files.filter((f) => f.status === "missing"),
+  );
+  return {
+    ...result,
+    items,
+    newly_missing: missing.filter((f) => f.new_loss).length,
+    summary: { ...result.summary, missing: missing.length },
+    replacements: result.replacements.filter((r) => !ids.has(r.id)),
+  };
+}
+
 const canAdd = (item) => item.status === "new" || item.status === "partial";
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -44,7 +74,7 @@ function episodeCode(f) {
 }
 
 export function DriveScan() {
-  const { db, refresh } = useStore();
+  const { db, refresh, forgetFiles } = useStore();
   const { readOnly } = useReadOnly();
   const drives = db.hardDrives.filter((h) => h.volume_serial);
   const [driveId, setDriveId] = useState("");
@@ -52,7 +82,7 @@ export function DriveScan() {
   const [ticked, setTicked] = useState(() => new Set());
   const [open, setOpen] = useState(() => new Set());
   const [filter, setFilter] = useState("all");
-  const [busy, setBusy] = useState(""); // "scan" | "add"
+  const [busy, setBusy] = useState(""); // "scan" | "add" | "replace" | "forget"
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -88,7 +118,9 @@ export function DriveScan() {
   const scan = () => run("scan", () => driveApi.scan(selected));
 
   const add = async () => {
-    const data = await run("add", () => driveApi.add(selected, [...ticked]));
+    const data = await run("add", () =>
+      driveApi.add(selected, [...ticked], result.since),
+    );
     if (!data) return;
     const { added, matched, not_found } = data.done;
     setMessage(
@@ -98,6 +130,48 @@ export function DriveScan() {
           ? `. No longer on the drive: ${not_found.join(", ")}`
           : "."),
     );
+  };
+
+  const replace = (pair) =>
+    run("replace", () =>
+      driveApi.replace(selected, pair.id, pair.new, result.since),
+    );
+
+  const dismiss = (pair) =>
+    setResult({
+      ...result,
+      replacements: result.replacements.filter((r) => r.id !== pair.id),
+    });
+
+  const forget = async (body) => {
+    const ids = new Set(
+      body.files ||
+        result.items.flatMap((i) =>
+          i.files.filter((f) => f.status === "missing").map((f) => f.id),
+        ),
+    );
+    const what =
+      ids.size === 1
+        ? "this missing file"
+        : `all ${ids.size} missing files on this drive`;
+    if (
+      !window.confirm(
+        `Forget ${what}? The record is deleted from the database. Nothing on the disk changes.`,
+      )
+    )
+      return;
+    setBusy("forget");
+    setError("");
+    setMessage("");
+    try {
+      const count = await forgetFiles(selected, body);
+      setResult(without(result, ids));
+      setMessage(`${plural(count, "missing file")} forgotten.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy("");
+    }
   };
 
   const toggle = (set, setter, key) => {
@@ -120,7 +194,11 @@ export function DriveScan() {
     );
 
   const match = FILTERS.find((f) => f.id === filter).match;
-  const shown = result ? result.items.filter(match) : [];
+  const count = (f) =>
+    result.items.filter((i) => inView(i, f.id) && f.match(i)).length;
+  const shown = result
+    ? result.items.filter((i) => inView(i, filter) && match(i))
+    : [];
   const addable = shown.filter(canAdd);
   const allTicked =
     addable.length > 0 && addable.every((i) => ticked.has(i.path));
@@ -174,13 +252,70 @@ export function DriveScan() {
             {plural(result.summary.folders, "folder")},{" "}
             {plural(result.summary.files, "video file")}: {result.summary.new}{" "}
             new, {result.summary.added} already added, {result.summary.missing}{" "}
-            missing.
+            missing
+            {result.summary.missing > 0 &&
+              ` (${result.newly_missing} since the last scan)`}
+            .
           </p>
           {result.warnings.map((w) => (
             <p key={w} className="text-sm text-amber-600 dark:text-amber-400">
               {w}
             </p>
           ))}
+
+          {result.renamed.length > 0 && (
+            <div className="rounded-xl border border-border bg-card p-3 text-xs">
+              <p className="text-sm font-medium text-foreground">
+                {plural(result.renamed.length, "renamed file")} recognised
+              </p>
+              <ul className="mt-1 space-y-1">
+                {result.renamed.map((r) => (
+                  <li key={r.to} className="break-all font-mono text-slate-500">
+                    {r.from} → {r.to}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {result.replacements.length > 0 && (
+            <div className="rounded-xl border border-amber-300 dark:border-amber-800/50 bg-card p-3">
+              <p className="text-sm font-medium text-foreground">
+                Same episode, different file. Is it the one that went missing?
+              </p>
+              <ul className="mt-2 space-y-3">
+                {result.replacements.map((r) => (
+                  <li key={r.id} className="text-xs">
+                    <p className="font-medium text-slate-600 dark:text-slate-300">
+                      {r.folder} {episodeCode(r)}
+                    </p>
+                    <p className="break-all font-mono text-slate-500">
+                      Missing: {r.old} ({formatFileSize(r.old_size)})
+                    </p>
+                    <p className="break-all font-mono text-slate-500">
+                      New: {r.new} ({formatFileSize(r.new_size)})
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      <button
+                        onClick={() => replace(r)}
+                        disabled={!!busy}
+                        className="rounded-md bg-teal-600 hover:bg-teal-700 px-2.5 py-1 font-medium text-white disabled:opacity-50"
+                      >
+                        Yes, keep its record
+                      </button>
+                      <button
+                        onClick={() => dismiss(r)}
+                        disabled={!!busy}
+                        className="rounded-md border border-border px-2.5 py-1 font-medium text-slate-600 dark:text-slate-300"
+                      >
+                        No
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center gap-1.5">
             {FILTERS.map((f) => (
@@ -194,10 +329,20 @@ export function DriveScan() {
                     : "border-border text-slate-500",
                 )}
               >
-                {f.label} ({result.items.filter(f.match).length})
+                {f.label} ({count(f)})
               </button>
             ))}
           </div>
+
+          {filter === "missing" && result.summary.missing > 0 && (
+            <button
+              onClick={() => forget({ all: true })}
+              disabled={!!busy}
+              className="rounded-lg border border-rose-300 dark:border-rose-800/50 px-3 py-1.5 text-sm font-medium text-rose-600 dark:text-rose-400 disabled:opacity-50"
+            >
+              Forget all missing ({result.summary.missing})
+            </button>
+          )}
 
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
@@ -281,13 +426,13 @@ export function DriveScan() {
                             </span>
                           </button>
                           <span className="text-xs text-slate-400">
-                            {plural(item.files.length, "file")}
+                            {plural(visibleFiles(item, filter).length, "file")}
                           </span>
                           <Badge tone={status.tone}>{status.label}</Badge>
                         </div>
                         {expanded && (
                           <ul className="mt-2 space-y-1 pl-10">
-                            {item.files.map((f) => (
+                            {visibleFiles(item, filter).map((f) => (
                               <li
                                 key={f.path}
                                 className="flex flex-wrap items-center gap-2 text-xs"
@@ -305,6 +450,16 @@ export function DriveScan() {
                                   <Badge tone={STATUS[f.status].tone}>
                                     {STATUS[f.status].label}
                                   </Badge>
+                                )}
+                                {f.status === "missing" && (
+                                  <button
+                                    onClick={() => forget({ files: [f.id] })}
+                                    disabled={!!busy}
+                                    aria-label={`Forget ${f.path}`}
+                                    className="rounded-md border border-border px-2 py-0.5 font-medium text-slate-500 hover:border-rose-400 hover:text-rose-600"
+                                  >
+                                    Forget
+                                  </button>
                                 )}
                               </li>
                             ))}

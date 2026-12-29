@@ -49,6 +49,21 @@ archives and other video types are listed under **files skipped**.
 
 Scan again after you add, move or delete files yourself.
 
+### Missing files
+
+- **Renamed inside its folder:** the scan recognises it by its exact size and
+  keeps its title, episode and subtitle ticks. If two files could be meant,
+  nothing is paired.
+- **Moved and renamed:** the new folder shows "In library, will be linked". Tick
+  it and press **Add**.
+- **Changed, such as an audio track removed:** keep the same name and folder and
+  it stays the same file. For a series episode under a new name, the scan asks
+  whether it is the one that went missing.
+- The list shows files that went missing since the previous scan. Older ones are
+  under the **Missing** filter.
+- **Forget** (here or on the title's **Physical Files** tab) deletes the record
+  of a missing file, or of all of them on a drive. Nothing on the disk changes.
+
 ## 3. Queue
 
 Each added folder must be matched to an IMDb title.

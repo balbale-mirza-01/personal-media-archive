@@ -4,6 +4,7 @@ import { Badge, HardDriveBadge } from "@/components/Badge";
 import { SubtitleToggles } from "@/components/Subtitles";
 import { groupFiles } from "@/lib/fileGroups";
 import { formatFileSize } from "@/lib/store";
+import { useStore } from "@/lib/StoreContext";
 import { LANGUAGES } from "@/lib/subtitles";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { cn } from "@/lib/utils";
@@ -87,6 +88,7 @@ function FileRow({ file, name, mediaId }) {
             <Badge tone="violet">Part {file.part_number}</Badge>
           )}
           {file.missing_since && <Badge tone="rose">Missing</Badge>}
+          {file.missing_since && file.hard_drive_id && <Forget file={file} />}
           <SubtitleToggles mediaId={mediaId} files={[file]} />
           <span className="ml-auto whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
             {formatFileSize(file.file_size)}
@@ -107,6 +109,38 @@ function FileRow({ file, name, mediaId }) {
         )}
       </div>
     </li>
+  );
+}
+
+function Forget({ file }) {
+  const { forgetFiles } = useStore();
+  const { readOnly } = useReadOnly();
+  const [error, setError] = useState("");
+  const forget = async () => {
+    if (
+      !window.confirm(
+        "Forget this missing file? The record is deleted from the database. Nothing on the disk changes.",
+      )
+    )
+      return;
+    try {
+      await forgetFiles(file.hard_drive_id, { files: [Number(file.id)] });
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  if (readOnly) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={forget}
+        className="rounded-md border border-border px-2 py-0.5 text-xs font-medium text-slate-500 hover:border-rose-400 hover:text-rose-600"
+      >
+        Forget
+      </button>
+      {error && <span className="text-xs text-rose-600">{error}</span>}
+    </>
   );
 }
 

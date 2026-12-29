@@ -136,9 +136,32 @@ class HardDriveViewSet(viewsets.ModelViewSet):
         if not isinstance(paths, list) or not paths:
             return _bad_request("Tick at least one folder.")
         try:
-            return Response(library_scan.add(self.get_object(), paths))
+            return Response(library_scan.add(
+                self.get_object(), paths, request.data.get("since")))
         except drives.DriveError as exc:
             return _bad_request(str(exc))
+
+    @action(detail=True, methods=["post"], permission_classes=LOCAL)
+    def replace(self, request, pk=None):
+        """Confirm a new file as a missing one: {"file": id, "path": new path}."""
+        try:
+            return Response(library_scan.replace(
+                self.get_object(), request.data.get("file"), request.data.get("path"),
+                request.data.get("since")))
+        except drives.DriveError as exc:
+            return _bad_request(str(exc))
+
+    @action(detail=True, methods=["post"])
+    def forget(self, request, pk=None):
+        """Drop records of missing files: {"files": [id, ...]} or {"all": true}."""
+        ids = request.data.get("files")
+        if request.data.get("all") is True:
+            ids = None
+        elif not isinstance(ids, list) or not ids or not all(type(i) is int for i in ids):
+            return _bad_request("Choose the missing files to forget.")
+        else:
+            ids = set(ids)
+        return Response({"forgotten": library_scan.forget(self.get_object(), ids)})
 
     @action(detail=False, methods=["post"], permission_classes=LOCAL)
     def refresh(self, request):
