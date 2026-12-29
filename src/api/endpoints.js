@@ -90,7 +90,12 @@ export const driveApi = {
   bind: (id, p) => api.post(`/hard-drives/${id}/bind/`, p),
   refresh: () => api.post("/hard-drives/refresh/"),
   scan: (id) => api.post(`/hard-drives/${id}/scan/`),
-  add: (id, paths) => api.post(`/hard-drives/${id}/add/`, { paths }),
+  add: (id, paths, since) =>
+    api.post(`/hard-drives/${id}/add/`, { paths, since }),
+  replace: (id, file, path, since) =>
+    api.post(`/hard-drives/${id}/replace/`, { file, path, since }),
+  // {files: [id, ...]} or {all: true}: only records of missing files.
+  forget: (id, body) => api.post(`/hard-drives/${id}/forget/`, body),
 };
 
 // Standard folder names; like the drive scan, this computer only.

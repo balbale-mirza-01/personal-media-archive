@@ -583,6 +583,29 @@ export function StoreProvider({ children }) {
     update((d) => ({ ...d, hardDrives: drives }));
   }, [update]);
 
+  // Drops the records of missing files, then reloads: episode rows and drive
+  // folders can change with them.
+  const forgetFiles = useCallback(
+    async (driveId, body) => {
+      assertWritable();
+      const res = await driveApi.forget(driveId, body);
+      update((d) => {
+        for (const m of d.media) {
+          m.files = m.files.filter(
+            (f) =>
+              !f.missing_since ||
+              String(f.hard_drive_id) !== String(driveId) ||
+              !(body.all || body.files.includes(Number(f.id))),
+          );
+        }
+        return d;
+      });
+      setHydrateTick((x) => x + 1);
+      return res.forgotten;
+    },
+    [update],
+  );
+
   // ================= Tag CRUD =================
   const addTag = useCallback(
     async (t) => {
@@ -791,6 +814,7 @@ export function StoreProvider({ children }) {
     registerDrive,
     bindDrive,
     refreshDrives,
+    forgetFiles,
     updateHardDrive,
     deleteHardDrive,
     addTag,

@@ -1,8 +1,10 @@
 """Scan a registered drive's "Movies" and "Series" folders.
 
 ``scan`` only reads the disk. In the database it creates nothing: it marks
-tracked files that are gone (or back) and follows a changed drive letter.
+tracked files that are gone (or back), follows a changed drive letter and
+follows a file renamed inside its title folder.
 ``add`` creates the folder and file rows for the folders the user ticked.
+``replace`` and ``forget`` act on what the user confirmed about missing files.
 
 One title folder (or one video lying directly in Movies or Series) is one
 ``MediaFolder``. All stored paths are relative to the drive's library root,
@@ -15,9 +17,10 @@ from dataclasses import dataclass, field
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from . import drives, subtitles, volumes
-from .episodes import link_series
+from .episodes import covered_keys, link_series, prune
 from .filename_parser import has_imdb_id, normalize_imdb_id, parse_filename
 from .models import MediaFile, MediaFolder
 
@@ -133,6 +136,8 @@ class Disk:
     unreadable: list = field(default_factory=list)  # casefolded paths
     skipped: list = field(default_factory=list)
     subtitles: list = field(default_factory=list)  # subtitle file paths
+    previous_scan: object = None
+    renamed: list = field(default_factory=list)
 
     def checked(self, path):
         """True when the scan really looked at ``path``."""
@@ -313,8 +318,97 @@ def _match_known(drive, disk):
     for path, record in pairs:
         per_path[path] = per_path.get(path, 0) + 1
         per_record[record.id] = per_record.get(record.id, 0) + 1
-    return {path: record for path, record in pairs
-            if per_path[path] == 1 and per_record[record.id] == 1}
+    matched = {path: record for path, record in pairs
+               if per_path[path] == 1 and per_record[record.id] == 1}
+    # Moved and renamed together: on the same drive the exact size is enough.
+    taken = {r.id for r in matched.values()}
+    for record, found in _same_size(
+            [r for r in _gone(drive) if r.id not in taken],
+            [f for _, f in _untracked(drive, disk) if f.path.casefold() not in matched]):
+        matched[found.path.casefold()] = record
+    return matched
+
+
+def _gone(drive):
+    """Records of this drive whose file a scan did not find."""
+    return list(MediaFile.objects.filter(hard_drive=drive, missing_since__isnull=False)
+                .exclude(relative_path="")
+                .select_related("folder", "media_item", "episode__season"))
+
+
+def _untracked(drive, disk):
+    """(group, file) of every video on the disk that has no record here."""
+    tracked = {
+        p.casefold() for p in MediaFile.objects.filter(hard_drive=drive)
+        .exclude(relative_path="").values_list("relative_path", flat=True)}
+    return [(group, found) for group in disk.groups.values() for found in group.files
+            if found.path.casefold() not in tracked]
+
+
+def _same_size(records, files):
+    """[(record, file)] where a size in bytes points one way only."""
+    old, new = {}, {}
+    for record in records:
+        old.setdefault(record.file_size_bytes, []).append(record)
+    for found in files:
+        new.setdefault(found.size, []).append(found)
+    return [(old[size][0], new[size][0]) for size in old
+            if size and len(old[size]) == 1 and len(new.get(size, [])) == 1]
+
+
+def _in_folder(record, group):
+    return bool(record.folder) and (
+        record.folder.relative_path.casefold() == group.path.casefold())
+
+
+def _move_record(disk, record, group, found, other_release=False):
+    """Point a record whose file is gone at the file that took its place."""
+    needed = covered_keys([record])
+    if group.kind == "series" and found.episode is None:  # the name lost its number
+        found.season, found.episode, found.last_episode = (
+            record.season_number, record.episode_number, record.last_episode_number)
+    if other_release:  # read these from the new name
+        record.quality = record.source = record.codec = ""
+    _fill(record, found, group)
+    record.file_path = _absolute(disk, found.path)
+    record.save()
+    link_series(record.media_item)
+    prune(record.media_item, needed)
+
+
+def _follow_renames(drive, disk):
+    """A file renamed inside its title folder keeps its record."""
+    untracked = _untracked(drive, disk)
+    groups = {found.path: group for group, found in untracked}
+    renamed = []
+    for record, found in _same_size(_gone(drive), [f for _, f in untracked]):
+        group = groups[found.path]
+        if _in_folder(record, group):
+            renamed.append({"from": record.relative_path, "to": found.path})
+            _move_record(disk, record, group, found)
+    return renamed
+
+
+def _replacements(drive, disk):
+    """[(record, group, file)]: the same episode, in the same series folder,
+    under another name and size. Only the user can say whether it is the same.
+    """
+    known = _match_known(drive, disk)
+    gone = _gone(drive)
+    untracked = [(g, f) for g, f in _untracked(drive, disk) if f.path.casefold() not in known]
+    taken = {r.id for r in known.values()}
+    pairs = []
+    for group, found in untracked:
+        if group.kind != "series" or found.episode is None:
+            continue
+        number = (found.season, found.episode, found.last_episode)
+        old = [r for r in gone if _in_folder(r, group) and r.id not in taken
+               and (r.season_number, r.episode_number, r.last_episode_number) == number]
+        new = [f for g, f in untracked
+               if g is group and (f.season, f.episode, f.last_episode) == number]
+        if len(old) == 1 and len(new) == 1:
+            pairs.append((old[0], group, found))
+    return pairs
 
 
 def _describe(group):
@@ -345,7 +439,8 @@ def _notes(group):
     return notes
 
 
-def _report(drive, disk):
+def _report(drive, disk, since=None):
+    """``since``: files that went missing before it are old news."""
     records = list(MediaFile.objects.filter(hard_drive=drive)
                    .exclude(relative_path="").select_related("folder"))
     tracked = {r.relative_path.casefold() for r in records}
@@ -384,7 +479,8 @@ def _report(drive, disk):
             "path": r.relative_path[len(group.path):].lstrip("/") or r.file_name,
             "size": r.file_size_bytes, "season": r.season_number,
             "episode": r.episode_number, "last_episode": r.last_episode_number,
-            "status": "missing"} for r in missing]
+            "status": "missing", "id": r.id,
+            "new_loss": since is None or r.missing_since >= since} for r in missing]
         waiting = sum(f["status"] in ("new", "known") for f in files)
         if waiting:
             status = "new" if waiting == len(files) else "partial"
@@ -418,21 +514,78 @@ def _report(drive, disk):
             "added": statuses.count("added"),
             "missing": statuses.count("missing"),
         },
+        "newly_missing": sum(
+            f.get("new_loss", False) for i in items for f in i["files"]),
+        "since": since.isoformat() if since else None,
+        "renamed": disk.renamed,
+        "replacements": [{
+            "id": record.id, "folder": group.name,
+            "old": record.relative_path, "old_size": record.file_size_bytes,
+            "new": found.path, "new_size": found.size,
+            "season": found.season, "episode": found.episode,
+            "last_episode": found.last_episode,
+        } for record, group, found in _replacements(drive, disk)],
     }
 
 
 def _start(drive):
     disk = read_disk(library_path(drive))
+    disk.previous_scan = drive.last_scan_at
     _sync_known(drive, disk)
+    disk.renamed = _follow_renames(drive, disk)
     subtitles.update(drive, disk)
     drive.last_scan_at = timezone.now()
     drive.save(update_fields=["last_scan_at", "updated_at"])
     return disk
 
 
+def _since(value, disk):
+    """The client's ``since`` keeps what was news when the user pressed Scan."""
+    try:
+        return parse_datetime(value) if value else disk.previous_scan
+    except (TypeError, ValueError):
+        return disk.previous_scan
+
+
 @transaction.atomic
 def scan(drive):
-    return _report(drive, _start(drive))
+    disk = _start(drive)
+    return _report(drive, disk, disk.previous_scan)
+
+
+@transaction.atomic
+def replace(drive, record_id, path, since=None):
+    """The user confirmed that this new file is the one that went missing."""
+    disk = _start(drive)
+    for record, group, found in _replacements(drive, disk):
+        if record.id == record_id and found.path == path:
+            disk.renamed.append({"from": record.relative_path, "to": found.path})
+            _move_record(disk, record, group, found, other_release=True)
+            subtitles.update(drive, disk)
+            return _report(drive, disk, _since(since, disk))
+    raise drives.DriveError("That pair no longer holds. Scan the drive again.")
+
+
+@transaction.atomic
+def forget(drive, ids=None):
+    """Delete records of missing files (all of them without ``ids``).
+
+    Only the database changes. A folder that is gone and has no file left goes
+    too; titles stay.
+    """
+    records = [r for r in _gone(drive) if ids is None or r.id in ids]
+    needed, folders = {}, {r.folder_id for r in records if r.folder_id}
+    for record in records:
+        if record.media_item:
+            needed.setdefault(record.media_item, set()).update(covered_keys([record]))
+    MediaFile.objects.filter(pk__in=[r.id for r in records]).delete()
+    for item, keys in needed.items():
+        prune(item, keys)
+    empty = MediaFolder.objects.filter(drive=drive, present=False, files=None)
+    if ids is not None:
+        empty = empty.filter(pk__in=folders)
+    empty.delete()
+    return len(records)
 
 
 def _folder_row(drive, group, adopted):
@@ -511,7 +664,7 @@ def _link(row):
 
 
 @transaction.atomic
-def add(drive, paths):
+def add(drive, paths, since=None):
     """Store the files of the ticked folders. Running it twice changes nothing."""
     disk = _start(drive)
     known = _match_known(drive, disk)
@@ -544,6 +697,6 @@ def add(drive, paths):
             record.save()
         _link(row)
     subtitles.update(drive, disk)  # for the files just added
-    result = _report(drive, disk)
+    result = _report(drive, disk, _since(since, disk))
     result["done"] = {"added": added, "matched": linked, "not_found": not_found}
     return result
