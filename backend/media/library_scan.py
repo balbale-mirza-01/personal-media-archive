@@ -494,6 +494,7 @@ def _report(drive, disk, since=None):
             "path": group.path, "name": group.name, "kind": group.kind,
             "loose": group.loose, "title": title, "year": year, "imdb_id": imdb_id,
             "status": status, "files": files, "notes": notes,
+            "linked_id": str(item.id) if item else "",
             "linked_title": item.title_en if item else "",
         })
 

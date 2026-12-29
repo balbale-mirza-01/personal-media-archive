@@ -13,6 +13,8 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from . import subtitles
+from .bulk_import import next_local_id
+from .filename_parser import is_local_id
 from .models import (
     Credit,
     Episode,
@@ -24,6 +26,22 @@ from .models import (
     Season,
     Tag,
 )
+
+
+def _stand_in(data, instance, model, field):
+    """A blank IMDb id becomes "local-N", never a made-up real-looking one.
+
+    The column is unique, so it cannot simply stay empty.
+    """
+    if instance is None:
+        if data.get(field):
+            return
+    elif field not in data or data[field]:
+        return
+    elif is_local_id(getattr(instance, field)):
+        data[field] = getattr(instance, field)
+        return
+    data[field] = next_local_id(model, field)
 
 
 class HardDriveSerializer(serializers.ModelSerializer):
@@ -112,7 +130,16 @@ class PersonSerializer(serializers.ModelSerializer):
         ]
         extra_kwargs = {
             "first_name": {"allow_blank": False},
+            "imdb_person_id": {"required": False, "allow_blank": True},
         }
+
+    def create(self, validated_data):
+        _stand_in(validated_data, None, Person, "imdb_person_id")
+        return super().create(validated_data)
+
+    def update(self, instance, validated_data):
+        _stand_in(validated_data, instance, Person, "imdb_person_id")
+        return super().update(instance, validated_data)
 
     def validate(self, attrs):
         """Require at least one of first/last name to be non-blank."""
@@ -230,6 +257,7 @@ class MediaItemSerializer(serializers.ModelSerializer):
             "file_payloads", "credit_payloads",
             "created_at", "updated_at",
         ]
+        extra_kwargs = {"imdb_id": {"required": False, "allow_blank": True}}
         read_only_fields = ["episodes_total", "imdb_genres", "details_fetched_at"]
 
     def _apply_relations(self, instance):
@@ -450,6 +478,7 @@ class MediaItemSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data.setdefault("watchlist_added_at", None)
         with transaction.atomic():
+            _stand_in(validated_data, None, MediaItem, "imdb_id")
             instance = super().create(validated_data)
             self._apply_relations(instance)
         return instance
@@ -466,6 +495,7 @@ class MediaItemSerializer(serializers.ModelSerializer):
             # Keep a date picked by the user; otherwise it was added now.
             validated_data["watchlist_added_at"] = timezone.now()
         with transaction.atomic():
+            _stand_in(validated_data, instance, MediaItem, "imdb_id")
             instance = super().update(instance, validated_data)
             self._apply_relations(instance)
         return instance

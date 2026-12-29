@@ -254,8 +254,6 @@ export function MediaFormModal({ media, defaultType, onClose }) {
         file_size: Number(f.file_size) || 0,
       })),
     };
-    if (!payload.imdb_id)
-      payload.imdb_id = `tt${Math.floor(Math.random() * 9000000 + 1000000)}`;
     if (isEdit) updateMedia(media.id, payload);
     else addMedia(payload);
     onClose();

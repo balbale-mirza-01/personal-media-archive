@@ -138,9 +138,10 @@ def read_row(row):
     return values, warnings
 
 
-def _next_local_id():
-    used = [int(i[6:]) for i in MediaItem.objects.filter(
-        imdb_id__startswith="local-").values_list("imdb_id", flat=True) if is_local_id(i)]
+def next_local_id(model=MediaItem, field="imdb_id"):
+    """The next free "local-N" stand-in for a missing IMDb id."""
+    used = [int(i[6:]) for i in model.objects.filter(
+        **{f"{field}__startswith": "local-"}).values_list(field, flat=True) if is_local_id(i)]
     return f"local-{max(used, default=0) + 1}"
 
 
@@ -182,7 +183,7 @@ def import_row(row, mode):
     values.pop("imdb_id", None)
     if item is None:
         if not imdb_id or is_local_id(imdb_id):
-            imdb_id = _next_local_id()
+            imdb_id = next_local_id()
         item = MediaItem(imdb_id=imdb_id, title_en=values.get("title_en") or imdb_id)
     elif imdb_id and not is_local_id(imdb_id) and item.imdb_id != imdb_id:
         if is_local_id(item.imdb_id):

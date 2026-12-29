@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { Download, Loader2, Play, Square } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { queueApi } from "@/api/endpoints";
 import { Badge } from "@/components/Badge";
+import { TitleLink } from "@/components/TitleLink";
 import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 import { cn } from "@/lib/utils";
 
@@ -432,12 +432,7 @@ function QueueRow({ folder, disabled, change, fetchOne, fetching }) {
           {folder.linked_id ? (
             <p className="text-xs text-slate-500">
               Linked to{" "}
-              <Link
-                to={`/media/${folder.linked_id}`}
-                className="text-teal-600 dark:text-teal-400 hover:underline"
-              >
-                {folder.linked_title}
-              </Link>
+              <TitleLink id={folder.linked_id} title={folder.linked_title} />
             </p>
           ) : (
             folder.imdb_id && (
