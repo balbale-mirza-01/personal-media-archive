@@ -297,6 +297,10 @@ export function personFromApi(p) {
   return {
     ...rest,
     id: String(p.id),
+    // "local-N" stands in for a blank id on the server; the screens show none.
+    imdb_person_id: /^local-\d+$/i.test(p.imdb_person_id || "")
+      ? ""
+      : p.imdb_person_id || "",
     biography: bio || "",
     birth_date: p.birth_date || "",
     death_date: p.death_date || "",

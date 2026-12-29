@@ -49,6 +49,9 @@ archives and other video types are listed under **files skipped**.
 
 Scan again after you add, move or delete files yourself.
 
+On **Scan** and **Queue**, the title after "Linked to" opens in a new browser tab, so
+your list stays as it is.
+
 ### Missing files
 
 - **Renamed inside its folder:** the scan recognises it by its exact size and

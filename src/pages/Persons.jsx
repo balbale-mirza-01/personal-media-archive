@@ -71,9 +71,6 @@ export default function Persons() {
     e.preventDefault();
     const payload = {
       ...form,
-      imdb_person_id:
-        form.imdb_person_id ||
-        `nm${Math.floor(Math.random() * 9000000 + 1000000)}`,
       roles:
         typeof form.roles === "string"
           ? form.roles

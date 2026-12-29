@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ChevronDown, ChevronRight, Loader2, ScanSearch } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
+import { TitleLink } from "@/components/TitleLink";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { driveApi } from "@/api/endpoints";
 import { formatFileSize } from "@/lib/store";
@@ -418,11 +419,6 @@ export function DriveScan() {
                                   {note}
                                 </span>
                               ))}
-                              {item.linked_title && (
-                                <span className="block text-xs text-slate-500">
-                                  Linked to {item.linked_title}
-                                </span>
-                              )}
                             </span>
                           </button>
                           <span className="text-xs text-slate-400">
@@ -430,6 +426,16 @@ export function DriveScan() {
                           </span>
                           <Badge tone={status.tone}>{status.label}</Badge>
                         </div>
+                        {item.linked_id && (
+                          // Outside the row's button: a link cannot sit in one.
+                          <p className="pl-11 text-xs text-slate-500">
+                            Linked to{" "}
+                            <TitleLink
+                              id={item.linked_id}
+                              title={item.linked_title}
+                            />
+                          </p>
+                        )}
                         {expanded && (
                           <ul className="mt-2 space-y-1 pl-10">
                             {visibleFiles(item, filter).map((f) => (
