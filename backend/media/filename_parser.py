@@ -176,6 +176,15 @@ def normalize_imdb_id(text):
     return ""
 
 
+def is_local_id(text):
+    """A stand-in id of an imported title that came without an IMDb id."""
+    return bool(re.fullmatch(r"local-\d+", text or "", re.IGNORECASE))
+
+
+def has_imdb_id(text):
+    return bool(text) and not is_local_id(text)
+
+
 def parse_query_line(line):
     """Parse one bulk-query line into a structured search intent.
 

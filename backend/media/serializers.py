@@ -471,46 +471,10 @@ class MediaItemSerializer(serializers.ModelSerializer):
         return instance
 
 
-class BulkImportRowSerializer(serializers.Serializer):
-    """One row of an Excel/CSV/clipboard bulk import.
-
-    Accepts both API-style keys (title_en/year) and the frontend store's
-    keys (title_english/release_year); aliases are normalized in validate().
-    """
-
-    imdb_id = serializers.CharField(required=False, allow_blank=True)
-    title_en = serializers.CharField(required=False)
-    title_english = serializers.CharField(required=False)
-    title_original = serializers.CharField(required=False, allow_blank=True)
-    year = serializers.IntegerField(required=False)
-    release_year = serializers.IntegerField(required=False)
-    media_type = serializers.ChoiceField(choices=MediaItem.MEDIA_TYPE_CHOICES, required=False)
-    type = serializers.CharField(required=False)
-    genres = serializers.ListField(child=serializers.CharField(), required=False)
-    tags = serializers.ListField(child=serializers.CharField(), required=False)
-    file_path = serializers.CharField(required=False, allow_blank=True)
-    hard_drive_label = serializers.CharField(required=False, allow_blank=True)
-    skip_duplicates = serializers.BooleanField(required=False, default=True)
-    mode = serializers.CharField(required=False, allow_blank=True)
-
-    def validate(self, attrs):
-        if not attrs.get("title_en") and attrs.get("title_english"):
-            attrs["title_en"] = attrs["title_english"]
-        attrs.pop("title_english", None)
-        if not attrs.get("title_en") and not attrs.get("imdb_id"):
-            raise serializers.ValidationError("A title or an IMDb id is required")
-        if attrs.get("year") is None and attrs.get("release_year") is not None:
-            attrs["year"] = attrs.pop("release_year")
-        else:
-            attrs.pop("release_year", None)
-        if not attrs.get("media_type") and attrs.get("type") in ("movie", "series"):
-            attrs["media_type"] = attrs["type"]
-        attrs.pop("type", None)
-        return attrs
-
-
 class BulkImportSerializer(serializers.Serializer):
-    rows = BulkImportRowSerializer(many=True)
+    """The rows are read cell by cell in ``bulk_import``, not rejected here."""
+
+    rows = serializers.ListField(child=serializers.DictField())
     mode = serializers.ChoiceField(
         choices=["create", "skip", "update"], required=False, default="skip"
     )

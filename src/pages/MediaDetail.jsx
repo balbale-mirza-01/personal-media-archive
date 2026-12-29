@@ -37,7 +37,7 @@ import {
   TagBadge,
 } from "@/components/Badge";
 import { Stars, RatingPill } from "@/components/Stars";
-import { seriesProgress, fullName } from "@/lib/store";
+import { seriesProgress, fullName, imdbIdLabel } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const TABS = ["Overview", "Parents Guide", "Cast & Crew", "Physical Files"];
@@ -148,7 +148,7 @@ export default function MediaDetail() {
                 {media.type === "series" ? "TV Series" : "Movie"}
               </Badge>
               <span className="text-xs text-slate-400 dark:text-slate-500 font-mono">
-                {media.imdb_id}
+                {imdbIdLabel(media.imdb_id)}
               </span>
             </div>
             <h1 className="text-2xl lg:text-3xl font-bold text-foreground">
@@ -358,7 +358,11 @@ function OverviewTab({ media, db }) {
         <div className="rounded-xl border border-border bg-card p-5">
           <h3 className="font-semibold text-foreground mb-3">Details</h3>
           <dl className="space-y-2 text-sm">
-            <DetailRow label="IMDb ID" value={media.imdb_id} mono />
+            <DetailRow
+              label="IMDb ID"
+              value={imdbIdLabel(media.imdb_id)}
+              mono
+            />
             <DetailRow label="Type" value={media.type} />
             <DetailRow label="Release" value={media.release_year} />
             {media.end_year && (

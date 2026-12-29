@@ -23,17 +23,9 @@ export const IMPORT_FIELDS = [
   { key: "watch_status", label: "Watch Status" },
   { key: "watchlist_context", label: "Watchlist Context" },
   { key: "notes", label: "Notes" },
+  { key: "genres", label: "Genres (; or , separated)" },
+  { key: "tags", label: "Tags (; or , separated)" },
 ];
-
-const NUMERIC_KEYS = new Set([
-  "release_year",
-  "end_year",
-  "runtime",
-  "imdb_rating",
-  "imdb_votes",
-  "personal_rating",
-]);
-const LIST_KEYS = new Set(["languages", "countries"]);
 
 // Fuzzy header → field mapping so common exports auto-map without user input.
 const HEADER_HINTS = {
@@ -44,8 +36,11 @@ const HEADER_HINTS = {
   english: "title_english",
   name: "title_english",
   original: "title_original",
+  originaltitle: "title_original",
+  genre: "genres",
+  tag: "tags",
   type: "type",
-  year: "release_season_year_placeholder", // resolved below
+  year: "release_year",
   releaseyear: "release_year",
   endyear: "end_year",
   runtime: "runtime",
@@ -70,17 +65,9 @@ export function guessMapping(headers) {
     const norm = String(h || "")
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
-    let field = null;
-    if (norm === "year") field = "release_year";
-    else if (
-      HEADER_HINTS[norm] &&
-      HEADER_HINTS[norm] !== "release_season_year_placeholder"
-    )
-      field = HEADER_HINTS[norm];
-    else
-      field =
-        IMPORT_FIELDS.find((f) => f.key.replace(/_/g, "") === norm)?.key ||
-        null;
+    const field =
+      HEADER_HINTS[norm] ||
+      IMPORT_FIELDS.find((f) => f.key.replace(/_/g, "") === norm)?.key;
     if (field && !used.has(field)) {
       used.add(field);
       map[h] = field;
@@ -89,43 +76,20 @@ export function guessMapping(headers) {
   return map;
 }
 
-function coerce(field, raw) {
-  const v = typeof raw === "string" ? raw.trim() : raw;
-  if (v === "" || v == null) return undefined;
-  if (NUMERIC_KEYS.has(field)) {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : undefined;
-  }
-  if (LIST_KEYS.has(field)) {
-    return String(v)
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  if (field === "type") {
-    const t = String(v).toLowerCase();
-    return t.startsWith("ser") ? "series" : "movie";
-  }
-  if (field === "imdb_id") {
-    const t = String(v).trim();
-    return /^tt\d+$/i.test(t) ? t.toLowerCase() : t;
-  }
-  return String(v);
-}
-
-// Convert parsed rows ({header: value}) into partial MediaItem objects.
+// Convert parsed rows ({header: value}) into partial MediaItem objects. Cells
+// are sent as written: the server reads them and reports the ones it cannot
+// use. Every row is kept, so row numbers in its report match the file.
 export function mapRowsToMedia(rows, mapping) {
-  const out = [];
-  for (const row of rows) {
+  return rows.map((row) => {
     const media = {};
     for (const [header, field] of Object.entries(mapping)) {
       if (!field) continue;
-      const val = coerce(field, row[header]);
-      if (val !== undefined) media[field] = val;
+      const raw = row[header];
+      const value = typeof raw === "string" ? raw.trim() : raw;
+      if (value !== "" && value != null) media[field] = value;
     }
-    if (media.title_english || media.imdb_id) out.push(media);
-  }
-  return out;
+    return media;
+  });
 }
 
 // Read an .xlsx/.xls/.csv File into { headers, rows }.
@@ -169,36 +133,45 @@ export function parseClipboardText(text) {
   };
 }
 
-// Serialize current db.media to CSV string (backup/export parity with import columns).
-export function mediaToCsv(db) {
-  const cols = IMPORT_FIELDS.map((f) => f.key);
-  const esc = (v) => {
-    if (v == null) return "";
-    const s = Array.isArray(v) ? v.join("; ") : String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const lines = [cols.join(",")];
-  for (const m of db.media) {
-    lines.push(cols.map((c) => esc(m[c])).join(","));
-  }
-  return lines.join("\n");
-}
-
-// Build a single-sheet workbook from db.media and download it as .xlsx.
-export function exportMediaXlsx(db) {
-  const data = db.media.map((m) => {
-    const row = {};
-    for (const f of IMPORT_FIELDS) {
-      const v = m[f.key];
-      row[f.label] = Array.isArray(v) ? v.join(", ") : (v ?? "");
-    }
-    return row;
+// The catalog as CSV, with headers that Import maps back by itself. The three
+// file columns are for reading only: files are added with Library > Scan.
+export function catalogToCsv(db) {
+  const names = (list, ids) =>
+    (ids || [])
+      .map((id) => (list || []).find((x) => String(x.id) === String(id))?.name)
+      .filter(Boolean)
+      .join("; ");
+  const rows = db.media.map((m) => {
+    const file = m.files?.[0];
+    return {
+      "IMDb ID": m.imdb_id,
+      Title: m.title_english,
+      "Original Title": m.title_original,
+      Type: m.type,
+      Year: m.release_year,
+      "End Year": m.end_year,
+      "IMDb Rating": m.imdb_rating,
+      "IMDb Votes": m.imdb_votes,
+      "Personal Rating": m.personal_rating || "",
+      Runtime: m.runtime,
+      MPA: m.mpa_rating,
+      "Aspect Ratio": m.aspect_ratio,
+      Languages: (m.languages || []).join("; "),
+      Countries: (m.countries || []).join("; "),
+      Plot: m.plot_summary,
+      Status: m.watch_status,
+      Context: m.watchlist_context,
+      Notes: m.notes,
+      Genres: names(db.genres, m.genre_ids),
+      Tags: names(db.tags, m.tag_ids),
+      "Hard Drive": file
+        ? db.hardDrives.find((h) => h.id === file.hard_drive_id)?.label
+        : "",
+      Quality:
+        file?.version_tag?.match(/(4K|2160p|1080p|720p|480p|UHD)/i)?.[1] || "",
+      "File Path": file?.file_path,
+    };
   });
-  const ws = XLSX.utils.json_to_sheet(data);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Media");
-  XLSX.writeFile(
-    wb,
-    `media-archive-${new Date().toISOString().slice(0, 10)}.xlsx`,
-  );
+  // The leading mark makes Excel read the file as UTF-8.
+  return "\uFEFF" + Papa.unparse(rows);
 }

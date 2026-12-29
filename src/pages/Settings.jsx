@@ -16,6 +16,7 @@ import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { getSnapshotMeta } from "@/lib/offlineStore";
 import { formatSynced } from "@/lib/formatSynced";
+import { catalogToCsv } from "@/lib/bulkImport";
 import { Modal, Field } from "./Genres";
 import { ImdbCredentialsPanel } from "@/components/ImdbCredentialsPanel";
 
@@ -49,49 +50,7 @@ export default function Settings() {
   };
 
   const exportCSV = () => {
-    const rows = [
-      [
-        "IMDb ID",
-        "Title",
-        "Type",
-        "Year",
-        "End Year",
-        "IMDb Rating",
-        "Personal Rating",
-        "Runtime",
-        "MPA",
-        "Status",
-        "Context",
-        "Hard Drive",
-        "Quality",
-        "File Path",
-      ],
-    ];
-    db.media.forEach((m) => {
-      const f = m.files?.[0];
-      const hd = f
-        ? db.hardDrives.find((h) => h.id === f.hard_drive_id)?.label
-        : "";
-      const q =
-        f?.version_tag?.match(/(4K|2160p|1080p|720p|480p|UHD)/i)?.[1] || "";
-      rows.push([
-        m.imdb_id,
-        `"${(m.title_english || "").replace(/"/g, '""')}"`,
-        m.type,
-        m.release_year,
-        m.end_year || "",
-        m.imdb_rating,
-        m.personal_rating,
-        m.runtime,
-        m.mpa_rating,
-        m.watch_status,
-        m.watchlist_context,
-        hd,
-        q,
-        `"${(f?.file_path || "").replace(/"/g, '""')}"`,
-      ]);
-    });
-    const csv = rows.map((r) => r.join(",")).join("\n");
+    const csv = catalogToCsv(db);
     download(
       new Blob([csv], { type: "text/csv" }),
       `media-archive-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -165,9 +124,7 @@ export default function Settings() {
     setSyncing(true);
     try {
       const snapshot = await syncLocalFromBackend();
-      flash(
-        `Offline copy refreshed (${snapshot.media.length} titles stored).`,
-      );
+      flash(`Offline copy refreshed (${snapshot.media.length} titles stored).`);
     } catch (e) {
       flash(`Refresh failed: ${e?.message || "backend unreachable"}`, "error");
     } finally {
@@ -320,8 +277,8 @@ export default function Settings() {
         </h3>
         <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">
           A read-only copy of your catalog is kept in this browser. When the
-          backend is not reachable the app opens it so you can still browse.
-          It refreshes by itself while you are connected.
+          backend is not reachable the app opens it so you can still browse. It
+          refreshes by itself while you are connected.
         </p>
         {storedMeta ? (
           <dl className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
