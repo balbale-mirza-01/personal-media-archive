@@ -11,6 +11,7 @@ from django.db import transaction
 
 from . import match_queue
 from .episodes import covered_keys, link_series, prune
+from .filename_parser import has_imdb_id
 from .imdb import adapter
 from .imdb_client import get_title_details
 from .ingest import _new_entry, _write_selection
@@ -130,6 +131,9 @@ def step(after=0, drive_id=None):
 def fetch_folder(folder):
     """One by one. For a linked folder this refreshes its title."""
     if folder.media_item_id:
+        if not has_imdb_id(folder.media_item.imdb_id):
+            raise match_queue.MatchError(
+                "This title has no IMDb id. Add it with the Edit button first.")
         folder.imdb_id = folder.media_item.imdb_id
         return _attempt(folder, refresh=True)
     if folder.state != "matched" or not folder.imdb_id:

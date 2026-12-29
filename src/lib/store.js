@@ -125,3 +125,7 @@ export function seriesProgress(media) {
     avgRating: ratingCount ? +(ratingSum / ratingCount).toFixed(1) : null,
   };
 }
+
+// Imported titles without an IMDb id carry a stand-in, "local-N".
+export const imdbIdLabel = (id) =>
+  /^local-\d+$/i.test(id || "") ? "No IMDb id" : id;

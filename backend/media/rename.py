@@ -24,6 +24,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from . import merge, naming
+from .filename_parser import has_imdb_id
 from .library_scan import (
     OTHER_VIDEO, VIDEO_EXTENSIONS, _long, library_path, parse_season_folder, read_disk)
 from .models import FileOperation, MediaFile, MediaFolder
@@ -288,7 +289,7 @@ def _row(drive, root, folder, group, update):
     keep = standard and not update and not wrap
     if keep and not renames and not moves:
         return blocked("Move these files by hand.") if stays else None
-    if not item.imdb_id:
+    if not has_imdb_id(item.imdb_id):
         return blocked("The title has no IMDb id.")
     if not keep:
         if not item.year:
@@ -463,7 +464,7 @@ def _merge_row(drive, root, members, update):
     if len({p.split("/")[0].casefold() for p in row["sources"]}) > 1 or len(
             {f.kind for f, _ in members}) > 1:
         return blocked("This title is in both Movies and Series; move one by hand.")
-    if not item.imdb_id:
+    if not has_imdb_id(item.imdb_id):
         return blocked("The title has no IMDb id.")
     for member, its in members:
         if _changed(drive, member, its):

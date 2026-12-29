@@ -119,7 +119,19 @@ are disabled.
 
 - One folder is one title. A folder holding several films needs them split by
   hand.
-- **Import** in Catalog (Excel, CSV or clipboard) saves only the title, original
-  title, IMDb id, year, type, genres, tags, file path and drive. Other columns,
-  such as ratings, are not saved.
 - Poster images come from IMDb, so they need internet.
+
+## Catalog Import
+
+**Catalog > Import** reads Excel, CSV or pasted rows. It saves every column you
+map, including genres and tags. It does not add files; use **Scan** for that.
+
+- **Update existing** overwrites stored values with the cells that are filled in.
+  An empty cell never erases anything.
+- A cell that cannot be used (such as a rating of `8,5`) is skipped and listed
+  after the import. The rest of the row is saved.
+- A row without an IMDb id gets a stand-in such as `local-12`, shown as "No IMDb
+  id". Add the real id with **Edit**, or import the row again with it, using
+  **Update existing**. Renaming and fetching need the real id.
+- **Settings > Export CSV** writes a file that Import reads back. Its three file
+  columns are for reading only.

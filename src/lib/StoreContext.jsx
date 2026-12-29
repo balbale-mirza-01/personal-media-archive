@@ -760,6 +760,7 @@ export function StoreProvider({ children }) {
         skipped: res.skipped ?? 0,
         total: res.total ?? rows.length,
         errors: res.errors ?? [],
+        warnings: res.warnings ?? [],
       };
     },
     [],

@@ -21,6 +21,23 @@ const TABS = [
   { id: "clipboard", label: "Paste from clipboard", icon: ClipboardPaste },
 ];
 
+// Data rows are counted from 1, without the header line.
+function RowNotes({ title, notes, className }) {
+  if (!notes.length) return null;
+  return (
+    <div className={cn("mt-2", className)}>
+      <p className="font-medium">{title}</p>
+      <ul className="max-h-40 overflow-y-auto scrollbar-thin">
+        {notes.map(([row, text], i) => (
+          <li key={i} className="break-words">
+            Data row {row + 1}: {text}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ImportDialog({ onClose }) {
   const { bulkImportMedia } = useStore();
   const [tab, setTab] = useState("file");
@@ -295,16 +312,16 @@ export function ImportDialog({ onClose }) {
                 <div className="rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-800/50 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
                   Import finished — {result.created} created, {result.updated}{" "}
                   updated, {result.skipped} skipped (of {result.total} rows).
-                  {result.errors.length > 0 && (
-                    <ul className="mt-2 text-rose-600 dark:text-rose-400">
-                      {result.errors.slice(0, 5).map((r) => (
-                        <li key={r.row}>
-                          Row {r.row + 1}: {r.error}
-                        </li>
-                      ))}
-                      <li>{result.errors.length} row(s) failed.</li>
-                    </ul>
-                  )}
+                  <RowNotes
+                    title={`${result.errors.length} row(s) not imported`}
+                    notes={result.errors.map((r) => [r.row, r.error])}
+                    className="text-rose-600 dark:text-rose-400"
+                  />
+                  <RowNotes
+                    title={`${result.warnings.length} note(s) on imported rows`}
+                    notes={result.warnings.map((r) => [r.row, r.message])}
+                    className="text-amber-700 dark:text-amber-400"
+                  />
                 </div>
               ) : (
                 <button

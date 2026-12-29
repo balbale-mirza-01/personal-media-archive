@@ -18,7 +18,7 @@ from django.utils import timezone
 
 from . import drives, subtitles, volumes
 from .episodes import link_series
-from .filename_parser import normalize_imdb_id, parse_filename
+from .filename_parser import has_imdb_id, normalize_imdb_id, parse_filename
 from .models import MediaFile, MediaFolder
 
 VIDEO_EXTENSIONS = {".mkv", ".mp4", ".avi"}
@@ -503,7 +503,8 @@ def _link(row):
         return
     row.media_item_id = items.pop()
     row.state = "linked"
-    row.imdb_id = row.media_item.imdb_id
+    stored = row.media_item.imdb_id
+    row.imdb_id = stored if has_imdb_id(stored) else ""
     row.save(update_fields=["media_item", "state", "imdb_id", "updated_at"])
     row.files.filter(media_item=None).update(media_item=row.media_item_id)
     link_series(row.media_item)

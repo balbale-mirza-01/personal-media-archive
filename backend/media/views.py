@@ -14,8 +14,10 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from . import drives, episodes, fetch_queue, library_scan, match_queue, rename, subtitles, volumes
+from .bulk_import import import_row
 from .bulk_match import bulk_match_lines
 from .episodes import link_series
+from .filename_parser import has_imdb_id
 from .imdb import adapter
 from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
@@ -62,6 +64,9 @@ def obtain_token(request):
         return Response({"detail": "Invalid credentials"}, status=status.HTTP_401_UNAUTHORIZED)
     token, _ = Token.objects.get_or_create(user=user)
     return Response({"token": token.key, "username": user.username})
+
+
+NO_IMDB_ID = "This title has no IMDb id. Add it with the Edit button first."
 
 
 class HardDriveViewSet(viewsets.ModelViewSet):
@@ -397,6 +402,8 @@ class SeasonViewSet(viewsets.ModelViewSet):
         item = season.media_item
         if item.media_type != "series":
             return _bad_request("Only series have seasons")
+        if not has_imdb_id(item.imdb_id):
+            return _bad_request(NO_IMDB_ID)
         try:
             fetched = adapter.scrape_season_episodes(item.imdb_id, season.season_number)
         except adapter.ImdbScrapeError as exc:
@@ -506,6 +513,8 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         item = self.get_object()
         if item.media_type != "series":
             return _bad_request("Only series have seasons")
+        if not has_imdb_id(item.imdb_id):
+            return _bad_request(NO_IMDB_ID)
         try:
             listing = adapter.scrape_season_list(item.imdb_id)
         except adapter.ImdbScrapeError as exc:
@@ -672,96 +681,28 @@ def season_recompute(request, pk):
 def bulk_import(request):
     """Excel/CSV/Clipboard rows -> MediaItems with duplicate detection.
 
-    Body: {"rows": [{title_en, imdb_id?, year?, genres[], tags[],
-                     file_path?, hard_drive_label?, skip_duplicates?}, ...]}
+    Body: {"mode": "skip"|"update"|"create", "rows": [{title_en, imdb_id?, ...}]}
+    The columns a row may hold are listed in ``bulk_import.CELLS``.
     """
     serializer = BulkImportSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    created, updated, skipped, errors = 0, 0, 0, []
-    default_mode = serializer.validated_data.get("mode", "skip")
+    counts = {"created": 0, "updated": 0, "skipped": 0}
+    errors, warnings = [], []
+    rows = serializer.validated_data["rows"]
+    mode = serializer.validated_data["mode"]
 
     with transaction.atomic():
-        for idx, row in enumerate(serializer.validated_data["rows"]):
-            row_mode = row.get("mode") or default_mode
+        for idx, row in enumerate(rows):
             try:
                 with transaction.atomic():  # a failed row leaves nothing behind
-                    outcome = _import_row(row, row_mode)
+                    outcome, notes = import_row(row, mode)
             except Exception as exc:  # noqa: BLE001 - report per-row failures
                 errors.append({"row": idx, "error": str(exc)})
                 continue
-            if outcome == "created":
-                created += 1
-            elif outcome == "updated":
-                updated += 1
-            else:
-                skipped += 1
+            counts[outcome] += 1
+            warnings += [{"row": idx, "message": note} for note in notes]
 
-    return Response({"created": created, "updated": updated, "skipped": skipped,
-                     "total": len(serializer.validated_data["rows"]),
-                     "errors": errors})
-
-
-def _import_row(row, mode):
-    """Save one imported row. Returns "created", "updated" or "skipped"."""
-    title = (row.get("title_en") or "").strip()
-    imdb_id = (row.get("imdb_id") or "").strip()
-    year = row.get("year")
-
-    dup = MediaItem.objects.filter(imdb_id=imdb_id).first() if imdb_id else None
-    if dup is None and title:
-        dup = MediaItem.objects.filter(title_en__iexact=title, year=year).first()
-        # Two different IMDb ids are two different titles.
-        if dup and imdb_id and mode == "create":
-            dup = None
-    if dup and mode == "skip" and row.get("skip_duplicates", True):
-        return "skipped"
-    if dup and mode == "create":
-        if imdb_id and dup.imdb_id == imdb_id:
-            raise ValueError(f"A title with IMDb id {imdb_id} already exists")
-        dup = None  # "create anyway": same title and year, no IMDb id given
-
-    if dup is None:
-        item = MediaItem.objects.create(
-            imdb_id=imdb_id or _placeholder_imdb_id(),
-            title_en=title or imdb_id,
-            title_original=row.get("title_original", ""),
-            year=year,
-            media_type=row.get("media_type", "movie"),
-        )
-    else:
-        item = dup
-        changes = {"title_en": title, "title_original": row.get("title_original"),
-                   "year": year, "media_type": row.get("media_type")}
-        for name, value in changes.items():
-            if value:  # an empty cell keeps the stored value
-                setattr(item, name, value)
-        item.save()
-
-    for gname in row.get("genres", []):
-        if gname.strip():
-            genre = (Genre.objects.filter(name__iexact=gname.strip()).first()
-                     or Genre.objects.create(name=gname.strip(), imdb_genre_id=None))
-            item.genres.add(genre)
-    for tname in row.get("tags", []):
-        if tname.strip():
-            tag, _ = Tag.objects.get_or_create(name=tname.strip())
-            item.tags.add(tag)
-    fpath = (row.get("file_path") or "").strip()
-    if fpath:
-        drive = HardDrive.objects.filter(label=row.get("hard_drive_label") or "").first()
-        MediaFile.objects.update_or_create(
-            media_item=item, file_path=fpath,
-            defaults={"file_name": fpath.replace("\\", "/").split("/")[-1],
-                      "hard_drive": drive},
-        )
-    return "updated" if dup else "created"
-
-
-def _placeholder_imdb_id():
-    number = 5000000 + MediaItem.objects.count()
-    while MediaItem.objects.filter(imdb_id=f"tt{number:07d}").exists():
-        number += 1
-    return f"tt{number:07d}"
+    return Response({**counts, "total": len(rows), "errors": errors, "warnings": warnings})
 
 
 # ---------------------------------------------------------------------------
