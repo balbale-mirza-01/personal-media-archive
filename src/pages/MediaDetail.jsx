@@ -157,7 +157,7 @@ export default function MediaDetail() {
             {media.title_original &&
               media.title_original !== media.title_english && (
                 <p className="text-slate-500 dark:text-slate-400 italic mt-0.5">
-                  "{media.title_original}"
+                  &quot;{media.title_original}&quot;
                 </p>
               )}
             <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-500 dark:text-slate-400">

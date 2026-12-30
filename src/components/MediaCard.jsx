@@ -205,7 +205,7 @@ export function MediaCard({
 
       {media.title_original && media.title_original !== media.title_english && (
         <p className="mt-2 text-xs text-slate-400 dark:text-slate-500 italic">
-          "{media.title_original}"
+          &quot;{media.title_original}&quot;
         </p>
       )}
 

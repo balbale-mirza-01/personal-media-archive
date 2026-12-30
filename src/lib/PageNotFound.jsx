@@ -24,7 +24,7 @@ export default function PageNotFound() {
             <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
               The page{" "}
               <span className="font-medium text-slate-700 dark:text-slate-300">
-                "{pageName}"
+                &quot;{pageName}&quot;
               </span>{" "}
               could not be found in this application.
             </p>
