@@ -4,26 +4,20 @@ import pluginReact from "eslint-plugin-react";
 import pluginReactHooks from "eslint-plugin-react-hooks";
 import pluginUnusedImports from "eslint-plugin-unused-imports";
 
+const react = pluginReact.configs.flat.recommended;
+
 export default [
   // Not part of the frontend. Keeps lint out of the Python virtual environment.
-  { ignores: ["backend/**", "dist/**"] },
+  // src/components/ui is generated (shadcn/ui) and left as it comes.
+  { ignores: ["backend/**", "dist/**", "src/components/ui/**"] },
   {
-    files: [
-      "src/components/**/*.{js,mjs,cjs,jsx}",
-      "src/pages/**/*.{js,mjs,cjs,jsx}",
-      "src/Layout.jsx",
-    ],
-    ignores: ["src/lib/**/*", "src/components/ui/**/*"],
-    ...pluginJs.configs.recommended,
-    ...pluginReact.configs.flat.recommended,
+    files: ["src/**/*.{js,mjs,cjs,jsx}"],
     languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: "module",
       globals: globals.browser,
       parserOptions: {
-        ecmaVersion: 2022,
-        sourceType: "module",
-        ecmaFeatures: {
-          jsx: true,
-        },
+        ecmaFeatures: { jsx: true },
       },
     },
     settings: {
@@ -36,10 +30,12 @@ export default [
       "react-hooks": pluginReactHooks,
       "unused-imports": pluginUnusedImports,
     },
+    // Both recommended sets are merged here: spreading whole configs lets a
+    // later "rules" key replace them without a word.
     rules: {
+      ...pluginJs.configs.recommended.rules,
+      ...react.rules,
       "no-unused-vars": "off",
-      "react/jsx-uses-vars": "error",
-      "react/jsx-uses-react": "error",
       "unused-imports/no-unused-imports": "error",
       "unused-imports/no-unused-vars": [
         "warn",
