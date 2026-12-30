@@ -8,13 +8,14 @@
 // Every function rejects with a readable Error: nothing is swallowed.
 
 const DB_NAME = "mkbs_offline";
-const DB_VERSION = 1;
+const DB_VERSION = 2; // 2: watchlists
 export const COLLECTIONS = [
   "media",
   "genres",
   "tags",
   "persons",
   "hard_drives",
+  "watchlists",
 ];
 const META = "meta";
 const META_KEY = "snapshot";

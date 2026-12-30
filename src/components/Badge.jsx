@@ -1,4 +1,6 @@
 import React from "react";
+import { useStore } from "@/lib/StoreContext";
+import { availability } from "@/lib/availability";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
@@ -122,18 +124,47 @@ export function TagBadge({ name, to, tone = "slate" }) {
   );
 }
 
-const contextTone = (c) =>
-  ({ alone: "violet", with_wife: "rose", family_with_kids: "green" })[c] ||
-  "slate";
+const LIST_TONES = {
+  alone: "violet",
+  "with wife": "rose",
+  "family with kids": "green",
+};
 
-export function ContextBadge({ context, to }) {
-  if (!context) return null;
-  const label =
-    { alone: "Alone", with_wife: "With Wife", family_with_kids: "Family" }[
-      context
-    ] || context;
+/** One badge per watchlist the title is on; each opens that list's titles. */
+export function WatchlistBadges({ media, link = true }) {
+  const { db } = useStore();
+  return (media.watchlist_entries || []).map((entry) => {
+    const list = db.watchlists.find((w) => w.id === entry.watchlist);
+    if (!list) return null;
+    return (
+      <Badge
+        key={list.id}
+        tone={LIST_TONES[list.name.toLowerCase()] || "slate"}
+        to={link ? `/catalog?list=${list.id}` : undefined}
+      >
+        {list.name}
+      </Badge>
+    );
+  });
+}
+
+const AVAILABILITY_TONES = {
+  complete: "green",
+  partial: "amber",
+  none: "rose",
+};
+
+export function AvailabilityBadge({ media, link = true }) {
+  const a = availability(media);
+  let label = a.state === "complete" ? "Available" : "Not available";
+  if (a.lost) label = "Files missing";
+  if (media.type === "series" && a.have)
+    label = `${a.have}/${a.total ?? "?"} episodes`;
   return (
-    <Badge tone={contextTone(context)} to={to}>
+    <Badge
+      tone={AVAILABILITY_TONES[a.state]}
+      to={link ? `/catalog?avail=${a.state}` : undefined}
+    >
       {label}
     </Badge>
   );

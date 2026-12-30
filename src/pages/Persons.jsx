@@ -5,14 +5,36 @@ import { useReadOnly } from "@/lib/useReadOnly";
 import { Badge } from "@/components/Badge";
 import { Modal, Field } from "./Genres";
 import { fullName } from "@/lib/store";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+
+const SORTS = [
+  { value: "name", label: "Name A–Z" },
+  { value: "name_desc", label: "Name Z–A" },
+  { value: "most", label: "Most titles" },
+  { value: "fewest", label: "Fewest titles" },
+];
 
 export default function Persons() {
   const { db, addPerson, updatePerson, deletePerson } = useStore();
   const { ro } = useReadOnly();
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
+  // Search, role and order are in the address, so "Back" restores them.
+  const [params, setParams] = useSearchParams();
+  const search = params.get("q") || "";
+  const roleFilter = params.get("role") || "all";
+  const sort = SORTS.some((s) => s.value === params.get("sort"))
+    ? params.get("sort")
+    : "name";
+  const setParam = (key, value, unset) =>
+    setParams(
+      (old) => {
+        const next = new URLSearchParams(old);
+        if (value === unset) next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm());
 
@@ -34,9 +56,21 @@ export default function Persons() {
     [db.persons],
   );
 
+  // Titles each person is in, counted once per title.
+  const titleCounts = useMemo(() => {
+    const counts = new Map();
+    for (const m of db.media) {
+      const ids = new Set(
+        [...(m.cast || []), ...(m.crew || [])].map((c) => c.person_id),
+      );
+      ids.forEach((id) => counts.set(id, (counts.get(id) || 0) + 1));
+    }
+    return counts;
+  }, [db.media]);
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
-    return db.persons.filter((p) => {
+    const found = db.persons.filter((p) => {
       if (roleFilter !== "all" && !(p.roles || []).includes(roleFilter))
         return false;
       if (!q) return true;
@@ -45,14 +79,16 @@ export default function Persons() {
         p.imdb_person_id?.toLowerCase().includes(q)
       );
     });
-  }, [db.persons, search, roleFilter]);
-
-  const mediaFor = (personId) =>
-    db.media.filter(
-      (m) =>
-        (m.cast || []).some((c) => c.person_id === personId) ||
-        (m.crew || []).some((c) => c.person_id === personId),
-    );
+    const byName = (a, b) => fullName(a).localeCompare(fullName(b));
+    const count = (p) => titleCounts.get(p.id) || 0;
+    const orders = {
+      name: byName,
+      name_desc: (a, b) => byName(b, a),
+      most: (a, b) => count(b) - count(a) || byName(a, b),
+      fewest: (a, b) => count(a) - count(b) || byName(a, b),
+    };
+    return found.sort(orders[sort]);
+  }, [db.persons, search, roleFilter, sort, titleCounts]);
 
   const openNew = () => {
     setForm(emptyForm());
@@ -107,20 +143,32 @@ export default function Persons() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setParam("q", e.target.value, "")}
             placeholder="Search by name or IMDb ID…"
             className="w-full rounded-xl border border-border bg-card pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
           />
         </div>
         <select
           value={roleFilter}
-          onChange={(e) => setRoleFilter(e.target.value)}
+          onChange={(e) => setParam("role", e.target.value, "all")}
           className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
         >
           <option value="all">All Roles</option>
           {allRoles.map((r) => (
             <option key={r} value={r}>
               {r}
+            </option>
+          ))}
+        </select>
+        <select
+          value={sort}
+          onChange={(e) => setParam("sort", e.target.value, "name")}
+          aria-label="Sort by"
+          className="rounded-xl border border-border bg-card px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+        >
+          {SORTS.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
             </option>
           ))}
         </select>
@@ -135,7 +183,7 @@ export default function Persons() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {filtered.map((p) => {
-          const titles = mediaFor(p.id);
+          const titles = titleCounts.get(p.id) || 0;
           return (
             <div
               key={p.id}
@@ -175,7 +223,7 @@ export default function Persons() {
               )}
               <div className="mt-3 flex items-center justify-between">
                 <span className="text-xs text-slate-400 dark:text-slate-500">
-                  {titles.length} title{titles.length !== 1 ? "s" : ""}
+                  {titles} title{titles !== 1 ? "s" : ""}
                 </span>
                 <div className="flex items-center gap-1">
                   <button

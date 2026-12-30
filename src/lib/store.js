@@ -6,6 +6,7 @@ export function emptyDb() {
     persons: [],
     hardDrives: [],
     tags: [],
+    watchlists: [],
   };
 }
 
@@ -35,7 +36,7 @@ export function emptyMediaDefaults() {
     genre_ids: [],
     tag_ids: [],
     watch_status: "unwatched",
-    watchlist_context: "alone",
+    watchlist_entries: [],
     notes: "",
     parents_guide_notes: {},
     cast: [],
@@ -58,23 +59,12 @@ export function formatFileSize(bytes) {
   return `${val.toFixed(val >= 100 || i < 2 ? 0 : 1)} ${units[i]}`;
 }
 
-export function contextLabel(ctx) {
-  return (
-    {
-      alone: "Alone",
-      with_wife: "With Wife",
-      family_with_kids: "Family with Kids",
-    }[ctx] || ctx
-  );
-}
-
 export function statusLabel(s) {
   return (
     {
       watched: "Watched",
       unwatched: "Unwatched",
       watching: "Watching",
-      missing: "Missing",
     }[s] || s
   );
 }

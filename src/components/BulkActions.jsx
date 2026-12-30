@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { Trash2, Tag, HardDrive, X, Shapes } from "lucide-react";
+import { Trash2, Tag, HardDrive, X, Shapes, CloudDownload } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
+import { BulkFetchModal } from "@/components/FetchDetails";
 import { Modal, Field } from "@/pages/Genres";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +12,7 @@ export function BulkActions({ selectedIds, onClear }) {
   const [tagOpen, setTagOpen] = useState(false);
   const [labelOpen, setLabelOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [fetchOpen, setFetchOpen] = useState(false);
   const [tagSet, setTagSet] = useState(new Set());
   const [labelSet, setLabelSet] = useState(new Set());
   const [moveHd, setMoveHd] = useState("");
@@ -108,6 +110,13 @@ export function BulkActions({ selectedIds, onClear }) {
           <HardDrive className="h-3.5 w-3.5" /> Move
         </button>
         <button
+          onClick={() => setFetchOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:border-teal-400"
+          {...ro}
+        >
+          <CloudDownload className="h-3.5 w-3.5" /> Fetch details
+        </button>
+        <button
           onClick={handleDelete}
           className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-700 px-3 py-1.5 text-sm text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-800/30"
           {...ro}
@@ -121,6 +130,10 @@ export function BulkActions({ selectedIds, onClear }) {
           <X className="h-4 w-4" /> Clear
         </button>
       </div>
+
+      {fetchOpen && (
+        <BulkFetchModal ids={ids} onClose={() => setFetchOpen(false)} />
+      )}
 
       {tagOpen && (
         <Modal

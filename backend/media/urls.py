@@ -6,6 +6,7 @@ from . import views
 router = DefaultRouter()
 router.register("media-items", views.MediaItemViewSet, basename="mediaitem")
 router.register("genres", views.GenreViewSet, basename="genre")
+router.register("watchlists", views.WatchlistViewSet, basename="watchlist")
 router.register("tags", views.TagViewSet, basename="tag")
 router.register("persons", views.PersonViewSet, basename="person")
 router.register("hard-drives", views.HardDriveViewSet, basename="harddrive")

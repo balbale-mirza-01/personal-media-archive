@@ -8,9 +8,13 @@ FULL = {
     "imdb_rating": "8.7", "imdb_votes": "2,100,000", "personal_rating": "9",
     "mpa_rating": "R", "aspect_ratio": "2.39:1", "languages": "English; French",
     "countries": "United States, Australia", "plot_summary": "A hacker.",
-    "watch_status": "On Hold", "watchlist_context": "With Wife", "notes": "Blu-ray",
+    "watch_status": "On Hold", "watchlists": "With Wife", "notes": "Blu-ray",
     "genres": "Action; Sci-Fi", "tags": "favourite",
 }
+
+
+def lists_of(item):
+    return sorted(item.watchlist_entries.values_list("watchlist__name", flat=True))
 
 
 class CatalogImportTests(ApiTestCase):
@@ -32,11 +36,11 @@ class CatalogImportTests(ApiTestCase):
             "mpa_rating": "R", "aspect_ratio": "2.39:1",
             "languages": ["English", "French"],
             "countries": ["United States", "Australia"], "synopsis": "A hacker.",
-            "watch_status": "on_hold", "watchlist_context": "with_wife", "notes": "Blu-ray",
+            "watch_status": "on_hold", "notes": "Blu-ray",
         }
         for name, value in expected.items():
             self.assertEqual(getattr(item, name), value, name)
-        self.assertIsNotNone(item.watchlist_added_at)
+        self.assertEqual(lists_of(item), ["With Wife"])
         self.assertEqual(sorted(item.genres.values_list("name", flat=True)),
                          ["Action", "Sci-Fi"])
         self.assertEqual(list(item.tags.values_list("name", flat=True)), ["favourite"])

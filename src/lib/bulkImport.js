@@ -21,7 +21,7 @@ export const IMPORT_FIELDS = [
   { key: "countries", label: "Countries (comma-sep)" },
   { key: "plot_summary", label: "Plot Summary" },
   { key: "watch_status", label: "Watch Status" },
-  { key: "watchlist_context", label: "Watchlist Context" },
+  { key: "watchlists", label: "Watchlists (; separated)" },
   { key: "notes", label: "Notes" },
   { key: "genres", label: "Genres (; or , separated)" },
   { key: "tags", label: "Tags (; or , separated)" },
@@ -54,7 +54,10 @@ const HEADER_HINTS = {
   country: "countries",
   plot: "plot_summary",
   status: "watch_status",
-  context: "watchlist_context",
+  context: "watchlists",
+  watchlist: "watchlists",
+  watchlists: "watchlists",
+  watchlistcontext: "watchlists",
   notes: "notes",
 };
 
@@ -160,7 +163,10 @@ export function catalogToCsv(db) {
       Countries: (m.countries || []).join("; "),
       Plot: m.plot_summary,
       Status: m.watch_status,
-      Context: m.watchlist_context,
+      Watchlists: names(
+        db.watchlists,
+        (m.watchlist_entries || []).map((e) => e.watchlist),
+      ),
       Notes: m.notes,
       Genres: names(db.genres, m.genre_ids),
       Tags: names(db.tags, m.tag_ids),

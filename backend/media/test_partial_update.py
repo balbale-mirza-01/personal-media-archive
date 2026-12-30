@@ -3,7 +3,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .models import MediaItem
+from .models import MediaItem, Watchlist
 
 
 class PartialUpdateTests(TestCase):
@@ -30,9 +30,19 @@ class PartialUpdateTests(TestCase):
         self.assertEqual(self.item.parents_guide, {"categories": []})
 
     def test_watchlist_date(self):
-        self.patch({"watchlist_context": "alone", "watchlist_added_at": "2026-01-05"})
-        self.assertEqual(self.item.watchlist_added_at.date().isoformat(), "2026-01-05")
-        self.patch({"watchlist_context": "none"})
-        self.assertIsNone(self.item.watchlist_added_at)
-        self.patch({"watchlist_context": "with_wife"})
-        self.assertIsNotNone(self.item.watchlist_added_at)
+        alone = Watchlist.objects.get(name="Alone").pk
+        wife = Watchlist.objects.get(name="With Wife").pk
+
+        def dates():
+            return {e.watchlist_id: e.added_at.date().isoformat()
+                    for e in self.item.watchlist_entries.all()}
+
+        self.patch({"watchlist_entries": [{"watchlist": alone, "added_at": "2026-01-05"}]})
+        self.assertEqual(dates(), {alone: "2026-01-05"})
+        # A list the title stays on keeps its date; another edit leaves lists alone.
+        self.patch({"watchlist_entries": [{"watchlist": str(alone)}, {"watchlist": wife}]})
+        self.patch({"notes": "x"})
+        self.assertEqual(dates()[alone], "2026-01-05")
+        self.assertEqual(len(dates()), 2)
+        self.patch({"watchlist_entries": []})
+        self.assertEqual(dates(), {})

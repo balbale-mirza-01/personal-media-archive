@@ -21,6 +21,7 @@ import {
   episodeApi,
   seriesApi,
   snapshotApi,
+  watchlistApi,
   authApi,
   bulkApi,
 } from "@/api/endpoints";
@@ -35,6 +36,7 @@ import {
   tagFromApi,
   tagToApi,
   personFromApi,
+  watchlistFromApi,
   personToApi,
   driveFromApi,
   driveToApi,
@@ -50,6 +52,7 @@ function dbFromSnapshot(snap) {
     tags: (snap.tags || []).map(tagFromApi),
     persons: (snap.persons || []).map(personFromApi),
     hardDrives: (snap.hard_drives || []).map(driveFromApi),
+    watchlists: (snap.watchlists || []).map(watchlistFromApi),
   };
 }
 
@@ -61,12 +64,13 @@ async function fetchSnapshot() {
   } catch (e) {
     if (e?.status !== 404) throw e;
   }
-  const [media, genres, tags, persons, drives] = await Promise.all([
+  const [media, genres, tags, persons, drives, watchlists] = await Promise.all([
     mediaApi.list(),
     genreApi.list(),
     tagApi.list(),
     personApi.list(),
     driveApi.list(),
+    watchlistApi.list(),
   ]);
   return {
     schema_version: 1,
@@ -76,6 +80,7 @@ async function fetchSnapshot() {
     tags,
     persons,
     hard_drives: drives,
+    watchlists,
   };
 }
 
@@ -735,16 +740,63 @@ export function StoreProvider({ children }) {
     [update],
   );
 
-  const setWatchlist = useCallback(
-    async (id, context) => {
+  // ================= Watchlists =================
+  // A failure (a name already used) is thrown with the server's words.
+  const addWatchlist = useCallback(
+    async (name) => {
       assertWritable();
-      const item = mediaFromApi(await mediaApi.setWatchlist(id, context));
+      const item = watchlistFromApi(await watchlistApi.create(name));
+      update((d) => {
+        d.watchlists.push(item);
+        return d;
+      });
+      return item;
+    },
+    [update],
+  );
+  const renameWatchlist = useCallback(
+    async (id, name) => {
+      assertWritable();
+      const item = watchlistFromApi(await watchlistApi.rename(id, name));
+      update((d) => {
+        d.watchlists = d.watchlists.map((w) => (w.id === item.id ? item : w));
+        return d;
+      });
+    },
+    [update],
+  );
+  const deleteWatchlist = useCallback(
+    async (id) => {
+      assertWritable();
+      await watchlistApi.remove(id);
+      update((d) => {
+        d.watchlists = d.watchlists.filter((w) => w.id !== id);
+        d.media = d.media.map((m) => ({
+          ...m,
+          watchlist_entries: (m.watchlist_entries || []).filter(
+            (e) => e.watchlist !== id,
+          ),
+        }));
+        return d;
+      });
+    },
+    [update],
+  );
+
+  // ================= IMDb details of one title =================
+  // New people, genres and tags come with it: the caller calls refresh() when
+  // it has finished.
+  const fetchDetails = useCallback(
+    async (id, imdbId) => {
+      assertWritable();
+      const res = await mediaApi.fetch(id, imdbId);
+      const item = mediaFromApi(res.item);
       update((d) => {
         const i = d.media.findIndex((m) => m.id === String(id));
         if (i >= 0) d.media[i] = item;
         return d;
       });
-      return item;
+      return { ...res, item };
     },
     [update],
   );
@@ -804,7 +856,10 @@ export function StoreProvider({ children }) {
     assignEpisodeFile,
     setSubtitle,
     toggleWatch,
-    setWatchlist,
+    addWatchlist,
+    renameWatchlist,
+    deleteWatchlist,
+    fetchDetails,
     addGenre,
     updateGenre,
     deleteGenre,

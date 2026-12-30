@@ -37,8 +37,16 @@ export const mediaApi = {
   subtitleTick: (id, payload) =>
     api.post(`/media-items/${id}/subtitle-tick/`, payload),
   toggleWatch: (id) => api.post(`/media-items/${id}/toggle-watch/`, {}),
-  setWatchlist: (id, context) =>
-    api.post(`/media-items/${id}/watchlist/`, { context }),
+  // imdbId only for a title that has none yet.
+  fetch: (id, imdbId) =>
+    api.post(`/media-items/${id}/fetch/`, imdbId ? { imdb_id: imdbId } : {}),
+};
+
+export const watchlistApi = {
+  list: () => listAll("/watchlists/"),
+  create: (name) => api.post("/watchlists/", { name }),
+  rename: (id, name) => api.patch(`/watchlists/${id}/`, { name }),
+  remove: (id) => api.del(`/watchlists/${id}/`),
 };
 
 export const genreApi = {
