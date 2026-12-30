@@ -6,10 +6,10 @@ saved. An empty cell never erases a stored value.
 import math
 import re
 
-from django.utils import timezone
-
 from .filename_parser import is_local_id, normalize_imdb_id
-from .models import Genre, HardDrive, MediaFile, MediaItem, Tag
+from .models import (
+    Genre, HardDrive, MediaFile, MediaItem, Tag, Watchlist, WatchlistEntry,
+)
 
 _THOUSANDS = re.compile(r"^\d{1,3}(,\d{3})+$")
 _TYPES = {"movie": "movie", "film": "movie", "feature": "movie", "tvmovie": "movie",
@@ -112,8 +112,6 @@ CELLS = {
     "synopsis": (("synopsis", "plot_summary"), _text),
     "watch_status": (("watch_status",),
                      _choice([c for c, _ in MediaItem.WATCH_STATUS_CHOICES])),
-    "watchlist_context": (("watchlist_context",),
-                          _choice([c for c, _ in MediaItem.WATCHLIST_CONTEXT_CHOICES])),
     "notes": (("notes",), _text),
 }
 
@@ -192,16 +190,36 @@ def import_row(row, mode):
             warnings.append(f"Matched by title and year; the stored IMDb id "
                             f"{item.imdb_id} was kept, not {imdb_id}")
 
-    context = values.get("watchlist_context")
-    if context == "none":
-        item.watchlist_added_at = None
-    elif context and context != item.watchlist_context:
-        item.watchlist_added_at = timezone.now()
     for name, value in values.items():
         setattr(item, name, value)
     item.save()
     _link(item, row)
+    _watchlists(item, row, warnings)
     return outcome, warnings
+
+
+# What the three lists were called in files exported before lists had names.
+_OLD_LISTS = {"with_wife": "With Wife", "family_with_kids": "Family With Kids",
+              "family": "Family With Kids"}
+
+
+def _watchlists(item, row, warnings):
+    """Put the title on the named lists (made if new). "none" takes it off all."""
+    names = _names(row.get("watchlists") or row.get("watchlist_context"))
+    if [n.casefold() for n in names] == ["none"]:
+        item.watchlist_entries.all().delete()
+        return
+    for name in names:
+        name = " ".join(_OLD_LISTS.get(name.casefold(), name).split())
+        if name.casefold() == "none":
+            continue
+        if len(name) > 60 or ";" in name or "," in name:
+            warnings.append(f'watchlist "{name[:40]}" skipped: not a usable name')
+            continue
+        found = next((w for w in Watchlist.objects.all()
+                      if w.name.casefold() == name.casefold()), None)
+        WatchlistEntry.objects.get_or_create(
+            media_item=item, watchlist=found or Watchlist.objects.create(name=name))
 
 
 def _link(item, row):

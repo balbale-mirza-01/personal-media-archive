@@ -119,6 +119,48 @@ that one first.
 - **Series page**: which episodes are on disk. Files without an episode can be
   assigned by hand.
 
+## Catalog
+
+### Availability
+
+Worked out from the file records; you do not set it. It is separate from your
+watch status.
+
+| Badge | Meaning |
+|---|---|
+| Available | the film has a file |
+| 12/12 episodes (green) | every counted episode has a file |
+| 12/26 episodes (amber) | some episodes have a file |
+| Not available | no file recorded |
+| Files missing | files are recorded, but the last scan did not find them |
+
+A file on a drive that is not plugged in still counts. Episodes that air later,
+IMDb's "episode 0" and specials (season 0) are not counted; an episode with no
+air date is. A film in parts needs every part. Until
+all seasons are fetched, the total is IMDb's episode count, or `?` if unknown.
+
+The **Availability** filter narrows the list. **Procurement list** downloads a
+CSV of the shown titles that are not complete. It can name missing episodes only
+for seasons whose episode list was fetched.
+
+### Fetch details
+
+**Fetch details** (title page, or **Select** then **Fetch details**) gets a
+title's IMDb details. It needs a token. IMDb's title, year and synopsis replace
+yours; your rating, notes, tags and watch status stay. A title without an IMDb
+id asks which title it is; several at once skips those.
+
+### Watchlists
+
+On the **Watchlist** page, **New list** makes a list; open a list to rename or
+delete it. A title can be on several. Deleting a list keeps its titles in the
+catalog. Watched titles are hidden unless **Show watched** is ticked. In an
+import file, the **Watchlists** column takes names separated by `;`.
+
+### People
+
+**Persons & Crew** can be sorted by name or by number of titles.
+
 ## Subtitles
 
 The scan finds Persian (FA) and English (EN) subtitle files kept beside a

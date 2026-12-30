@@ -5,6 +5,7 @@ almost 1:1. IDs are exposed as string `id` in the API for frontend parity.
 """
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 
 class TimestampedModel(models.Model):
@@ -145,13 +146,6 @@ class MediaItem(TimestampedModel):
         ("dropped", "Dropped"),
         ("on_hold", "On Hold"),
     ]
-    WATCHLIST_CONTEXT_CHOICES = [
-        ("none", "None"),
-        ("alone", "Alone"),
-        ("with_wife", "With Wife"),
-        ("family_with_kids", "Family With Kids"),
-    ]
-
     imdb_id = models.CharField(max_length=20, unique=True)  # tt#######
     media_type = models.CharField(max_length=10, choices=MEDIA_TYPE_CHOICES, default="movie")
     title_en = models.CharField(max_length=300)
@@ -185,14 +179,9 @@ class MediaItem(TimestampedModel):
     # When details were last fetched from IMDb (NULL: never or unknown).
     details_fetched_at = models.DateTimeField(null=True, blank=True)
 
-    # Watchlist context
     watch_status = models.CharField(
         max_length=20, choices=WATCH_STATUS_CHOICES, default="unwatched"
     )
-    watchlist_context = models.CharField(
-        max_length=20, choices=WATCHLIST_CONTEXT_CHOICES, default="none"
-    )
-    watchlist_added_at = models.DateTimeField(null=True, blank=True)
 
     # Parents guide (structured categories + personal notes)
     parents_guide = models.JSONField(default=dict, blank=True)
@@ -203,6 +192,29 @@ class MediaItem(TimestampedModel):
 
     def __str__(self):
         return f"{self.title_en} ({self.year})"
+
+
+class Watchlist(TimestampedModel):
+    """A list of titles to watch, named by the user."""
+
+    name = models.CharField(max_length=60, unique=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+
+class WatchlistEntry(models.Model):
+    watchlist = models.ForeignKey(Watchlist, on_delete=models.CASCADE, related_name="entries")
+    media_item = models.ForeignKey(
+        MediaItem, on_delete=models.CASCADE, related_name="watchlist_entries")
+    added_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = [("watchlist", "media_item")]
+        ordering = ["watchlist_id"]
 
 
 class Credit(TimestampedModel):

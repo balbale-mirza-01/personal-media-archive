@@ -42,10 +42,11 @@ export function mediaFromApi(item) {
     episodes_total: item.episodes_total ?? null,
     personal_rating: item.personal_rating ?? 0,
     watch_status: item.watch_status || "unwatched",
-    // The API uses "none" for "not on a watchlist"; the UI expects empty.
-    watchlist_context:
-      item.watchlist_context === "none" ? null : item.watchlist_context || null,
-    watchlist_added_at: item.watchlist_added_at?.slice(0, 10) || null,
+    watchlist_entries: (item.watchlist_entries || []).map((e) => ({
+      watchlist: String(e.watchlist),
+      added_at: e.added_at?.slice(0, 10) || null,
+    })),
+    details_fetched_at: item.details_fetched_at || null,
     parents_guide_notes: item.parents_guide_notes || {},
     parents_guide_structured: item.parents_guide || {},
     parental_notes: item.parental_notes || "",
@@ -109,7 +110,10 @@ export function mediaCoreToApi(m) {
     imdb_votes: m.imdb_votes ?? null,
     personal_rating: m.personal_rating || null,
     watch_status: m.watch_status || "unwatched",
-    watchlist_context: m.watchlist_context || "none",
+    watchlist_entries: (m.watchlist_entries || []).map((e) => ({
+      watchlist: Number(e.watchlist),
+      added_at: e.added_at || null,
+    })),
     parents_guide_notes: m.parents_guide_notes || {},
     parental_notes: m.parental_notes || "",
     notes: m.notes || "",
@@ -133,9 +137,6 @@ export function mediaPatchToApi(patch) {
   for (const key of Object.keys(patch)) {
     const apiKey = RENAMED_FIELDS[key] || key;
     if (apiKey in core) payload[apiKey] = core[apiKey];
-  }
-  if ("watchlist_added_at" in patch) {
-    payload.watchlist_added_at = patch.watchlist_added_at || null;
   }
   if ("cast" in patch || "crew" in patch) {
     // Credits are replaced as a whole, so cast and crew go together.
@@ -256,6 +257,10 @@ function fileToPayload(f) {
 }
 
 // ---------- Genre / Tag / Person / HardDrive ----------
+
+export function watchlistFromApi(w) {
+  return { ...w, id: String(w.id) };
+}
 
 export function genreFromApi(g) {
   if (!g) return g;

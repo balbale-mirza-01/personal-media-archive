@@ -4,7 +4,10 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 
 from media import models as media_models
-from media.models import Credit, Episode, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag
+from media.models import (
+    Credit, Episode, Genre, HardDrive, MediaFile, MediaItem, Person, Season, Tag,
+    Watchlist, WatchlistEntry,
+)
 
 
 class Command(BaseCommand):
@@ -84,8 +87,10 @@ class Command(BaseCommand):
         series, _ = MediaItem.objects.get_or_create(
             imdb_id="tt0903747", media_type="series", title_en="Breaking Bad",
             year=2008, end_year=2013, mpa_rating="TV-MA", runtime_minutes=49,
-            imdb_rating=9.5, imdb_votes=2000000, watchlist_context="alone",
+            imdb_rating=9.5, imdb_votes=2000000,
         )
+        WatchlistEntry.objects.get_or_create(
+            media_item=series, watchlist=Watchlist.objects.get_or_create(name="Alone")[0])
         s1, _ = Season.objects.get_or_create(media_item=series, season_number=1, defaults={"title": "Season 1"})
         for i in (1, 2):
             Episode.objects.get_or_create(season=s1, episode_number=i, defaults={"title": f"Ep{i}", "imdb_rating": 8.0 + i, "watch_status": "watched" if i == 1 else "unwatched"})

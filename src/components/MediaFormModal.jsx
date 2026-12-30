@@ -12,13 +12,7 @@ const PARENT_CATEGORIES = [
   "Alcohol, Drugs & Smoking",
   "Frightening & Intense Scenes",
 ];
-const STATUSES = ["watched", "unwatched", "watching", "missing"];
-const CONTEXTS = [
-  { v: "", l: "None" },
-  { v: "alone", l: "Alone" },
-  { v: "with_wife", l: "With Wife" },
-  { v: "family_with_kids", l: "Family with Kids" },
-];
+const STATUSES = ["watched", "unwatched", "watching"];
 
 function emptyMedia() {
   return {
@@ -40,7 +34,7 @@ function emptyMedia() {
     genre_ids: [],
     tag_ids: [],
     watch_status: "unwatched",
-    watchlist_context: "alone",
+    watchlist_entries: [],
     notes: "",
     parents_guide_notes: {},
     cast: [],
@@ -425,19 +419,48 @@ export function MediaFormModal({ media, defaultType, onClose }) {
                 </select>
               </Field>
             </div>
-            <Field label="Watchlist Context">
-              <select
-                value={form.watchlist_context || ""}
-                onChange={(e) => set("watchlist_context", e.target.value)}
-                className="input"
-              >
-                {CONTEXTS.map((c) => (
-                  <option key={c.v} value={c.v}>
-                    {c.l}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {db.watchlists.length > 0 && (
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                  Watchlists
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {db.watchlists.map((w) => {
+                    const on = (form.watchlist_entries || []).some(
+                      (x) => x.watchlist === w.id,
+                    );
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() =>
+                          set(
+                            "watchlist_entries",
+                            on
+                              ? form.watchlist_entries.filter(
+                                  (x) => x.watchlist !== w.id,
+                                )
+                              : [
+                                  ...(form.watchlist_entries || []),
+                                  { watchlist: w.id, added_at: null },
+                                ],
+                          )
+                        }
+                        className={cn(
+                          "rounded-full px-3 py-1 text-xs font-medium border",
+                          on
+                            ? "bg-teal-600 border-teal-600 text-white"
+                            : "border-border text-slate-600 dark:text-slate-300 hover:border-teal-400",
+                        )}
+                      >
+                        {w.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Languages (comma-separated)">
                 <input

@@ -18,6 +18,7 @@ import { useReadOnly } from "@/lib/useReadOnly";
 import { StatusBadge, MpaBadge } from "@/components/Badge";
 import { RatingPill } from "@/components/Stars";
 import { seriesProgress } from "@/lib/store";
+import { availability } from "@/lib/availability";
 import { cn } from "@/lib/utils";
 
 export default function Home() {
@@ -30,7 +31,9 @@ export default function Home() {
     const unwatched = db.media.filter(
       (m) => m.watch_status === "unwatched" || m.watch_status === "watching",
     ).length;
-    const missing = db.media.filter((m) => m.watch_status === "missing").length;
+    const missing = db.media.filter(
+      (m) => availability(m).state === "none",
+    ).length;
     const drives = db.hardDrives.length;
     const connected = db.hardDrives.filter((h) => h.is_connected).length;
     return {
@@ -67,7 +70,8 @@ export default function Home() {
     { label: "Watched", value: stats.watched, icon: Eye, tone: "green" },
     { label: "Unwatched", value: stats.unwatched, icon: EyeOff, tone: "amber" },
     {
-      label: "Missing Files",
+      label: "Not Available",
+      to: "/catalog?avail=none",
       value: stats.missing,
       icon: AlertTriangle,
       tone: "rose",
@@ -97,7 +101,7 @@ export default function Home() {
         </h2>
         <p className="mt-2 text-teal-50/90 max-w-xl">
           Track every film and series across your hard drives, match IMDb
-          metadata, and manage your watchlist with parents-guide context.
+          metadata, and manage your watchlists with parents-guide context.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
@@ -118,8 +122,9 @@ export default function Home() {
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
         {cards.map((c) => (
-          <div
+          <Card
             key={c.label}
+            to={c.to}
             className="rounded-xl border border-border bg-card p-4"
           >
             <div
@@ -134,7 +139,7 @@ export default function Home() {
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {c.label}
             </p>
-          </div>
+          </Card>
         ))}
       </div>
 
@@ -236,6 +241,16 @@ function QuickLink({ to, icon: Icon, title, desc }) {
         <p className="text-xs text-slate-500 dark:text-slate-400">{desc}</p>
       </div>
       <ArrowRight className="h-4 w-4 text-slate-300 group-hover:text-teal-500 transition-colors" />
+    </Link>
+  );
+}
+
+// A plain tile, or a link to the titles it counts.
+function Card({ to, className, children }) {
+  if (!to) return <div className={className}>{children}</div>;
+  return (
+    <Link to={to} className={cn(className, "hover:border-teal-400")}>
+      {children}
     </Link>
   );
 }

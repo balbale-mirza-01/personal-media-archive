@@ -25,6 +25,8 @@ from .models import (
     Person,
     Season,
     Tag,
+    Watchlist,
+    WatchlistEntry,
 )
 
 
@@ -217,6 +219,54 @@ class MediaFileSerializer(serializers.ModelSerializer):
         return subtitles.available(obj)
 
 
+class WatchlistSerializer(serializers.ModelSerializer):
+    id = serializers.CharField(read_only=True)
+    name = serializers.CharField(max_length=60)
+
+    class Meta:
+        model = Watchlist
+        fields = ["id", "name"]
+
+    def validate_name(self, value):
+        value = " ".join(value.split())
+        # ";" and "," separate list names in an import file; "none" means no list.
+        if ";" in value or "," in value or value.casefold() == "none":
+            raise serializers.ValidationError('A name cannot be "none" or contain ; or ,')
+        others = Watchlist.objects.exclude(pk=getattr(self.instance, "pk", None))
+        if value.casefold() in {n.casefold() for n in others.values_list("name", flat=True)}:
+            raise serializers.ValidationError("There is already a list with this name")
+        return value
+
+
+class WatchlistEntrySerializer(serializers.Serializer):
+    watchlist = serializers.PrimaryKeyRelatedField(
+        queryset=Watchlist.objects.all(), pk_field=serializers.IntegerField())
+    added_at = serializers.DateTimeField(
+        required=False, allow_null=True, input_formats=["iso-8601", "%Y-%m-%d"])
+
+    def to_representation(self, entry):
+        return {"watchlist": str(entry.watchlist_id),
+                "added_at": timezone.localtime(entry.added_at).isoformat()}
+
+
+def set_watchlists(item, entries):
+    """Make the title's lists exactly ``entries``; a kept one keeps its date."""
+    have = {e.watchlist_id: e for e in WatchlistEntry.objects.filter(media_item=item)}
+    wanted = {e["watchlist"].pk: e for e in entries}
+    WatchlistEntry.objects.filter(
+        media_item=item, watchlist_id__in=have.keys() - wanted.keys()).delete()
+    for pk, data in wanted.items():
+        added = data.get("added_at")
+        if pk not in have:
+            WatchlistEntry.objects.create(
+                media_item=item, watchlist_id=pk, added_at=added or timezone.now())
+        elif added and timezone.localdate(added) != timezone.localdate(have[pk].added_at):
+            have[pk].added_at = added
+            have[pk].save(update_fields=["added_at"])
+    # The prefetched rows are out of date now.
+    getattr(item, "_prefetched_objects_cache", {}).pop("watchlist_entries", None)
+
+
 class MediaItemSerializer(serializers.ModelSerializer):
     id = serializers.CharField(read_only=True)
     genres = GenreSerializer(many=True, read_only=True)
@@ -235,6 +285,8 @@ class MediaItemSerializer(serializers.ModelSerializer):
     season_payloads = serializers.ListField(
         child=serializers.DictField(), required=False, write_only=True
     )
+    # [{"watchlist": id, "added_at": date or time}]; replaces the whole set.
+    watchlist_entries = WatchlistEntrySerializer(many=True, required=False)
     file_payloads = serializers.ListField(
         child=serializers.DictField(), required=False, write_only=True
     )
@@ -250,7 +302,7 @@ class MediaItemSerializer(serializers.ModelSerializer):
             "languages", "countries", "synopsis", "poster_url",
             "genres", "genre_ids", "tags", "tag_ids", "credits",
             "imdb_rating", "imdb_votes", "personal_rating", "episodes_total",
-            "watch_status", "watchlist_context", "watchlist_added_at",
+            "watch_status", "watchlist_entries",
             "parents_guide", "parents_guide_notes", "parental_notes", "notes",
             "imdb_genres", "details_fetched_at",
             "files", "seasons", "season_payloads",
@@ -476,28 +528,23 @@ class MediaItemSerializer(serializers.ModelSerializer):
         item.seasons.exclude(season_number__in=kept).delete()
 
     def create(self, validated_data):
-        validated_data.setdefault("watchlist_added_at", None)
+        entries = validated_data.pop("watchlist_entries", None)
         with transaction.atomic():
             _stand_in(validated_data, None, MediaItem, "imdb_id")
             instance = super().create(validated_data)
             self._apply_relations(instance)
+            if entries:
+                set_watchlists(instance, entries)
         return instance
 
     def update(self, instance, validated_data):
-        context = validated_data.get("watchlist_context")
-        if context == "none":
-            validated_data["watchlist_added_at"] = None
-        elif (
-            context
-            and context != instance.watchlist_context
-            and not validated_data.get("watchlist_added_at")
-        ):
-            # Keep a date picked by the user; otherwise it was added now.
-            validated_data["watchlist_added_at"] = timezone.now()
+        entries = validated_data.pop("watchlist_entries", None)
         with transaction.atomic():
             _stand_in(validated_data, instance, MediaItem, "imdb_id")
             instance = super().update(instance, validated_data)
             self._apply_relations(instance)
+            if entries is not None:
+                set_watchlists(instance, entries)
         return instance
 
 

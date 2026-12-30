@@ -23,6 +23,7 @@ from .imdb_client import get_title_details, search_titles
 from .ingest import ingest_selections
 from .models import (
     Episode, FileOperation, Genre, HardDrive, MediaFile, MediaFolder, MediaItem, Person, Season, Tag,
+    Watchlist,
 )
 from .permissions import IsLocalRequest
 from .scanner import scan_directory
@@ -33,6 +34,7 @@ from .serializers import (
     HardDriveSerializer,
     MediaFileSerializer,
     MediaItemSerializer,
+    WatchlistSerializer,
     PersonSerializer,
     SeasonSerializer,
     TagSerializer,
@@ -462,13 +464,22 @@ class SeasonViewSet(viewsets.ModelViewSet):
         })
 
 
+class WatchlistViewSet(viewsets.ModelViewSet):
+    """The user's own lists. Deleting one never deletes a title."""
+
+    queryset = Watchlist.objects.all()
+    serializer_class = WatchlistSerializer
+    permission_classes = [IsAuthenticated]
+
+
 class EpisodeActionMixin:
     """Extra write actions used by the SeriesTree accordion UI."""
 
 
 class MediaItemViewSet(viewsets.ModelViewSet):
     queryset = MediaItem.objects.prefetch_related(
-        "genres", "tags", "credits__person", "files", "seasons__episodes"
+        "genres", "tags", "credits__person", "files", "seasons__episodes",
+        "watchlist_entries",
     ).all()
     serializer_class = MediaItemSerializer
     permission_classes = [IsAuthenticated]
@@ -509,9 +520,11 @@ class MediaItemViewSet(viewsets.ModelViewSet):
             from django.db.models import Q
 
             qs = qs.filter(Q(title_en__icontains=q) | Q(title_original__icontains=q) | Q(imdb_id=q))
-        for field in ("media_type", "watch_status", "watchlist_context", "mpa_rating"):
+        for field in ("media_type", "watch_status", "mpa_rating"):
             if p.get(field):
                 qs = qs.filter(**{field: p[field]})
+        if p.get("watchlist"):
+            qs = qs.filter(watchlist_entries__watchlist_id=p["watchlist"])
         if p.get("genre"):
             qs = qs.filter(genres__id=p["genre"]).distinct()
         if p.get("tag"):
@@ -526,6 +539,17 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         # "id" as a tie-breaker keeps page boundaries stable when many rows
         # share the same value (e.g. items created in one bulk import).
         return qs.order_by(ordering, "id")
+
+    @action(detail=True, methods=["post"])
+    def fetch(self, request, pk=None):
+        """Fetch this title's details: ``{}`` or, without an IMDb id, ``{imdb_id}``."""
+        item = self.get_object()
+        try:
+            result = fetch_queue.fetch_item(item, request.data.get("imdb_id"))
+        except match_queue.MatchError as exc:
+            return _bad_request(str(exc))
+        item = self.get_queryset().get(pk=item.pk)
+        return Response({**result, "item": self.get_serializer(item).data})
 
     @action(detail=True, methods=["post"], url_path="refresh-seasons")
     def refresh_seasons(self, request, pk=None):
@@ -661,16 +685,6 @@ class MediaItemViewSet(viewsets.ModelViewSet):
         item = self.get_object()
         item.watch_status = "watched" if item.watch_status != "watched" else "unwatched"
         item.save(update_fields=["watch_status", "updated_at"])
-        return Response(self.get_serializer(item).data)
-
-    @action(detail=True, methods=["post"], url_path="watchlist")
-    def watchlist(self, request, *args, **kwargs):
-        """Add/remove a context to/from the watchlist."""
-        item = self.get_object()
-        context = request.data.get("context", "none")
-        item.watchlist_context = context
-        item.watchlist_added_at = timezone.now() if context != "none" else None
-        item.save(update_fields=["watchlist_context", "watchlist_added_at", "updated_at"])
         return Response(self.get_serializer(item).data)
 
 
@@ -907,9 +921,10 @@ def snapshot(request):
         "tags": TagSerializer(Tag.objects.order_by("id"), many=True).data,
         "persons": PersonSerializer(Person.objects.order_by("id"), many=True).data,
         "hard_drives": HardDriveSerializer(HardDrive.objects.order_by("id"), many=True).data,
+        "watchlists": WatchlistSerializer(Watchlist.objects.all(), many=True).data,
     }
     data["counts"] = {
-        key: len(data[key]) for key in ("media", "genres", "tags", "persons", "hard_drives")
+        key: len(data[key]) for key in ("media", "genres", "tags", "persons", "hard_drives", "watchlists")
     }
     return Response(data)
 

@@ -6,12 +6,14 @@ import {
   HardDriveBadge,
   MpaBadge,
   StatusBadge,
-  ContextBadge,
+  WatchlistBadges,
+  AvailabilityBadge,
   TagBadge,
 } from "./Badge";
 import { RatingPill } from "./Stars";
 import { SubtitleBadges } from "./Subtitles";
 import { seriesProgress, formatFileSize } from "@/lib/store";
+import { availability } from "@/lib/availability";
 import { cn } from "@/lib/utils";
 import { useReadOnly } from "@/lib/useReadOnly";
 
@@ -130,10 +132,12 @@ export function MediaCard({
           />
         </td>
         <td className="px-2">
-          <ContextBadge
-            context={media.watchlist_context}
-            to={`/catalog?context=${media.watchlist_context}`}
-          />
+          <div className="flex flex-wrap gap-1">
+            <WatchlistBadges media={media} />
+          </div>
+        </td>
+        <td className="px-2 whitespace-nowrap">
+          <AvailabilityBadge media={media} />
         </td>
         <td className="py-3 pl-2 pr-4 text-right text-slate-500 dark:text-slate-400 text-sm">
           {progress
@@ -157,7 +161,7 @@ export function MediaCard({
           ? "border-teal-500 ring-2 ring-teal-500/30"
           : "hover:border-teal-400/60 hover:shadow-lg hover:shadow-slate-200/50 dark:hover:border-teal-500/40 dark:hover:shadow-black/20",
         !selectMode &&
-          media.watch_status === "missing" &&
+          availability(media).lost &&
           "border-rose-300/60 dark:border-rose-700/50",
       )}
     >
@@ -230,10 +234,8 @@ export function MediaCard({
           status={media.watch_status}
           to={`/catalog?status=${media.watch_status}`}
         />
-        <ContextBadge
-          context={media.watchlist_context}
-          to={`/catalog?context=${media.watchlist_context}`}
-        />
+        <AvailabilityBadge media={media} />
+        <WatchlistBadges media={media} />
         {itemTags.map((t) => (
           <TagBadge key={t.id} name={t.name} to={`/catalog?tag=${t.id}`} />
         ))}
@@ -256,7 +258,7 @@ export function MediaCard({
         </div>
       )}
 
-      {media.watch_status === "missing" && (
+      {availability(media).lost && (
         <div className="mt-3 flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400">
           <AlertTriangle className="h-3.5 w-3.5" /> File missing on drive
         </div>

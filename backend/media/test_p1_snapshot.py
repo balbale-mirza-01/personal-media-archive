@@ -69,7 +69,7 @@ class SnapshotTests(AuthedTestCase):
         data = self.client.get("/api/snapshot/").data
         self.assertEqual(data["schema_version"], 1)
         self.assertEqual(
-            data["counts"], {"media": 0, "genres": 0, "tags": 0, "persons": 0, "hard_drives": 0}
+            data["counts"], {"media": 0, "genres": 0, "tags": 0, "persons": 0, "hard_drives": 0, "watchlists": 3}
         )
 
     def test_contains_every_collection(self):
@@ -83,7 +83,7 @@ class SnapshotTests(AuthedTestCase):
 
         data = self.client.get("/api/snapshot/").data
         self.assertEqual(
-            data["counts"], {"media": 1, "genres": 1, "tags": 1, "persons": 1, "hard_drives": 1}
+            data["counts"], {"media": 1, "genres": 1, "tags": 1, "persons": 1, "hard_drives": 1, "watchlists": 3}
         )
         self.assertEqual(data["media"][0]["title_en"], "The Matrix")
         self.assertEqual(data["genres"][0]["name"], "Action")

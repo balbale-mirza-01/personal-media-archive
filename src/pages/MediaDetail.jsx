@@ -12,9 +12,6 @@ import {
   Trash2,
   Pencil,
   ShieldAlert,
-  Heart,
-  User as UserIcon,
-  Baby,
   Save,
   Tag,
   Shapes,
@@ -26,13 +23,18 @@ import { useReadOnly } from "@/lib/useReadOnly";
 import { SeriesSection } from "@/components/SeriesSection";
 import { SubtitleBadges } from "@/components/Subtitles";
 import { FilesTab } from "@/components/FilesTab";
-import { WatchlistAddButton } from "@/components/WatchlistAddButton";
+import {
+  WatchlistAddButton,
+  WatchlistToggles,
+} from "@/components/WatchlistAddButton";
+import { FetchDetailsButton } from "@/components/FetchDetails";
 import {
   QualityBadge,
   HardDriveBadge,
   MpaBadge,
   StatusBadge,
-  ContextBadge,
+  WatchlistBadges,
+  AvailabilityBadge,
   Badge,
   TagBadge,
 } from "@/components/Badge";
@@ -41,16 +43,6 @@ import { seriesProgress, fullName, imdbIdLabel } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const TABS = ["Overview", "Parents Guide", "Cast & Crew", "Physical Files"];
-const CONTEXTS = [
-  { value: "alone", label: "Alone", icon: UserIcon, tone: "violet" },
-  { value: "with_wife", label: "With Wife", icon: Heart, tone: "rose" },
-  {
-    value: "family_with_kids",
-    label: "Family with Kids",
-    icon: Baby,
-    tone: "green",
-  },
-];
 const PARENT_CATEGORIES = [
   "Sex & Nudity",
   "Violence & Gore",
@@ -111,10 +103,11 @@ export default function MediaDetail() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         {backLink}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <WatchlistAddButton media={media} />
+          <FetchDetailsButton media={media} />
           <button
             onClick={() => setEditing(true)}
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-teal-500 transition-colors"
@@ -197,10 +190,8 @@ export default function MediaDetail() {
                 status={media.watch_status}
                 to={`/catalog?status=${media.watch_status}`}
               />
-              <ContextBadge
-                context={media.watchlist_context}
-                to={`/catalog?context=${media.watchlist_context}`}
-              />
+              <AvailabilityBadge media={media} />
+              <WatchlistBadges media={media} />
               {primaryFile && (
                 <HardDriveBadge
                   label={
@@ -428,51 +419,11 @@ function ParentsGuideTab({ media, updateMedia }) {
 
       <div className="space-y-5">
         <div className="rounded-xl border border-border bg-card p-5">
-          <h3 className="font-semibold text-foreground mb-1">
-            Watchlist Context
-          </h3>
+          <h3 className="font-semibold text-foreground mb-1">Watchlists</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-            Who is this suitable to watch with?
+            Press a list to add this title to it or take it off.
           </p>
-          <div className="grid grid-cols-3 gap-2">
-            {CONTEXTS.map((c) => {
-              const active = media.watchlist_context === c.value;
-              return (
-                <button
-                  key={c.value}
-                  onClick={() =>
-                    updateMedia(media.id, { watchlist_context: c.value })
-                  }
-                  {...ro}
-                  className={cn(
-                    "flex flex-col items-center gap-2 rounded-lg border p-3 text-center transition-all",
-                    active
-                      ? "border-teal-500 bg-teal-50 dark:bg-teal-500/10"
-                      : "border-border hover:border-teal-400",
-                  )}
-                >
-                  <c.icon
-                    className={cn(
-                      "h-5 w-5",
-                      active
-                        ? "text-teal-600 dark:text-teal-400"
-                        : "text-slate-400",
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "text-xs font-medium",
-                      active
-                        ? "text-teal-700 dark:text-teal-300"
-                        : "text-slate-600 dark:text-slate-300",
-                    )}
-                  >
-                    {c.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <WatchlistToggles media={media} />
         </div>
 
         <div className="rounded-xl border border-border bg-card p-5">
@@ -499,7 +450,7 @@ function ParentsGuideTab({ media, updateMedia }) {
         <div className="rounded-xl border border-border bg-card p-5">
           <h3 className="font-semibold text-foreground mb-3">Watch Status</h3>
           <div className="flex flex-wrap gap-2">
-            {["watched", "watching", "unwatched", "missing"].map((s) => (
+            {["watched", "watching", "unwatched"].map((s) => (
               <button
                 key={s}
                 onClick={() => updateMedia(media.id, { watch_status: s })}

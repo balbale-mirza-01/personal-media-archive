@@ -9,6 +9,7 @@ import {
   Plus,
   CheckSquare,
   Upload,
+  Download,
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
@@ -18,19 +19,20 @@ import { ImportDialog } from "@/components/ImportDialog";
 import { BulkActions } from "@/components/BulkActions";
 import { fullName } from "@/lib/store";
 import { SUBTITLE_FILTERS, matchesSubtitleFilter } from "@/lib/subtitles";
+import {
+  AVAILABILITY,
+  availability,
+  procurementCsv,
+} from "@/lib/availability";
 import { cn } from "@/lib/utils";
 
-const STATUSES = ["watched", "unwatched", "watching", "missing"];
-const CONTEXTS = [
-  { value: "alone", label: "Alone" },
-  { value: "with_wife", label: "With Wife" },
-  { value: "family_with_kids", label: "Family with Kids" },
-];
+const STATUSES = ["watched", "unwatched", "watching"];
 
 const ALL_FILTERS = {
   hardDrive: "all",
   status: "all",
-  context: "all",
+  list: "all",
+  availability: "all",
   genre: "all",
   tag: "all",
   type: "all",
@@ -46,7 +48,10 @@ function fromParams(sp) {
     type: sp.get("type") || "all",
     hardDrive: sp.get("hdd") || "all",
     status: sp.get("status") || "all",
-    context: sp.get("context") || "all",
+    list: sp.get("list") || "all",
+    availability: AVAILABILITY.some((a) => a.value === sp.get("avail"))
+      ? sp.get("avail")
+      : "all",
     genre: sp.get("genre") || "all",
     tag: sp.get("tag") || "all",
     quality: sp.get("quality") || "all",
@@ -59,7 +64,7 @@ function fromParams(sp) {
 }
 
 // The address holds the filters, so that "Back" brings the list back as it was.
-const PARAMS = { hardDrive: "hdd", subtitle: "sub" };
+const PARAMS = { hardDrive: "hdd", subtitle: "sub", availability: "avail" };
 const VIEWS = {
   movie: { of: "movies" },
   series: { of: "series" },
@@ -128,7 +133,15 @@ export default function Catalog({ type }) {
       if (filters.type !== "all" && m.type !== filters.type) return false;
       if (filters.status !== "all" && m.watch_status !== filters.status)
         return false;
-      if (filters.context !== "all" && m.watchlist_context !== filters.context)
+      if (
+        filters.list !== "all" &&
+        !(m.watchlist_entries || []).some((e) => e.watchlist === filters.list)
+      )
+        return false;
+      if (
+        filters.availability !== "all" &&
+        availability(m).state !== filters.availability
+      )
         return false;
       if (
         filters.genre !== "all" &&
@@ -164,6 +177,22 @@ export default function Catalog({ type }) {
       return true;
     });
   }, [db.media, search, filters]);
+
+  const exportProcurement = () => {
+    const { count, csv } = procurementCsv(filtered);
+    if (!count) {
+      alert("Every title shown here is complete: there is nothing to procure.");
+      return;
+    }
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `procurement-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const setF = (key, value) => setParams({ [PARAMS[key] || key]: value });
   const activeCount = Object.entries(filters).filter(
@@ -348,9 +377,18 @@ export default function Catalog({ type }) {
             />
             <FilterSelect
               label="Watchlist"
-              value={filters.context}
-              onChange={(v) => setF("context", v)}
-              options={[{ value: "all", label: "All" }, ...CONTEXTS]}
+              value={filters.list}
+              onChange={(v) => setF("list", v)}
+              options={[
+                { value: "all", label: "All" },
+                ...db.watchlists.map((w) => ({ value: w.id, label: w.name })),
+              ]}
+            />
+            <FilterSelect
+              label="Availability"
+              value={filters.availability}
+              onChange={(v) => setF("availability", v)}
+              options={[{ value: "all", label: "All" }, ...AVAILABILITY]}
             />
             <FilterSelect
               label="Genre"
@@ -438,11 +476,20 @@ export default function Catalog({ type }) {
             of {total} {type ? VIEWS[type].of : "titles"}
           </p>
         </div>
-        {selectMode && selected.size > 0 && (
-          <span className="text-sm font-medium text-teal-600 dark:text-teal-400">
-            {selected.size} selected
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          {selectMode && selected.size > 0 && (
+            <span className="text-sm font-medium text-teal-600 dark:text-teal-400">
+              {selected.size} selected
+            </span>
+          )}
+          <button
+            onClick={exportProcurement}
+            className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600"
+            title="CSV of the titles shown here that are not complete"
+          >
+            <Download className="h-4 w-4" /> Procurement list
+          </button>
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -478,7 +525,8 @@ export default function Catalog({ type }) {
                 <th className="px-2 font-medium">Drive</th>
                 <th className="px-2 font-medium">MPA</th>
                 <th className="px-2 font-medium">Status</th>
-                <th className="px-2 font-medium">Context</th>
+                <th className="px-2 font-medium">Watchlists</th>
+                <th className="px-2 font-medium">Availability</th>
                 <th className="py-2.5 pl-2 pr-4 font-medium text-right">
                   Size / Episodes
                 </th>
