@@ -148,7 +148,9 @@ export function DriveScan() {
     const ids = new Set(
       body.files ||
         result.items.flatMap((i) =>
-          i.files.filter((f) => f.status === "missing").map((f) => f.id),
+          i.files
+            .filter((f) => f.status === "missing" && !f.moving_to)
+            .map((f) => f.id),
         ),
     );
     const what =
@@ -201,6 +203,12 @@ export function DriveScan() {
     ? result.items.filter((i) => inView(i, filter) && match(i))
     : [];
   const addable = shown.filter(canAdd);
+  // Files waiting to turn up on another drive are not forgotten with the rest.
+  const forgettable = result
+    ? result.items
+        .flatMap((i) => i.files)
+        .filter((f) => f.status === "missing" && !f.moving_to).length
+    : 0;
   const allTicked =
     addable.length > 0 && addable.every((i) => ticked.has(i.path));
 
@@ -263,6 +271,42 @@ export function DriveScan() {
               {w}
             </p>
           ))}
+
+          {result.moved.length > 0 && (
+            <div className="rounded-xl border border-emerald-300 dark:border-emerald-800/50 bg-card p-3 text-xs">
+              <p className="text-sm font-medium text-foreground">
+                {plural(result.moved.length, "planned move")} confirmed
+              </p>
+              <ul className="mt-1 space-y-1">
+                {result.moved.map((m) => (
+                  <li key={m.to} className="break-all font-mono text-slate-500">
+                    {m.from_drive}: {m.from} → {m.to}
+                    {m.old_still_there && (
+                      <span className="ml-2 font-sans text-amber-600">
+                        The old copy is still on {m.from_drive}: delete it.
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {result.deleted.length > 0 && (
+            <div className="rounded-xl border border-border bg-card p-3 text-xs">
+              <p className="text-sm font-medium text-foreground">
+                {plural(result.deleted.length, "deleted file")} removed from the
+                catalog
+              </p>
+              <ul className="mt-1 space-y-1">
+                {result.deleted.map((d) => (
+                  <li key={d.path} className="break-all font-mono text-slate-500">
+                    {d.path}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {result.renamed.length > 0 && (
             <div className="rounded-xl border border-border bg-card p-3 text-xs">
@@ -335,13 +379,13 @@ export function DriveScan() {
             ))}
           </div>
 
-          {filter === "missing" && result.summary.missing > 0 && (
+          {filter === "missing" && forgettable > 0 && (
             <button
               onClick={() => forget({ all: true })}
               disabled={!!busy}
               className="rounded-lg border border-rose-300 dark:border-rose-800/50 px-3 py-1.5 text-sm font-medium text-rose-600 dark:text-rose-400 disabled:opacity-50"
             >
-              Forget all missing ({result.summary.missing})
+              Forget all missing ({forgettable})
             </button>
           )}
 
@@ -455,6 +499,11 @@ export function DriveScan() {
                                 {f.status !== "added" && (
                                   <Badge tone={STATUS[f.status].tone}>
                                     {STATUS[f.status].label}
+                                  </Badge>
+                                )}
+                                {f.moving_to && (
+                                  <Badge tone="amber">
+                                    Waiting on {f.moving_to}
                                   </Badge>
                                 )}
                                 {f.status === "missing" && (

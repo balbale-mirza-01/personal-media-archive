@@ -1,9 +1,19 @@
 import React, { useState } from "react";
-import { Trash2, Tag, HardDrive, X, Shapes, CloudDownload } from "lucide-react";
+import {
+  Trash2,
+  Tag,
+  HardDrive,
+  X,
+  Shapes,
+  CloudDownload,
+  Bookmark,
+} from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
 import { BulkFetchModal } from "@/components/FetchDetails";
-import { Modal, Field } from "@/pages/Genres";
+import { AddToListDialog } from "@/components/AddToListDialog";
+import { MoveDialog } from "@/components/MoveDialog";
+import { Modal } from "@/pages/Genres";
 import { cn } from "@/lib/utils";
 
 export function BulkActions({ selectedIds, onClear }) {
@@ -15,7 +25,7 @@ export function BulkActions({ selectedIds, onClear }) {
   const [fetchOpen, setFetchOpen] = useState(false);
   const [tagSet, setTagSet] = useState(new Set());
   const [labelSet, setLabelSet] = useState(new Set());
-  const [moveHd, setMoveHd] = useState("");
+  const [listOpen, setListOpen] = useState(false);
   const count = selectedIds.size;
   if (!count) return null;
 
@@ -60,20 +70,6 @@ export function BulkActions({ selectedIds, onClear }) {
       return n;
     });
 
-  const applyMove = () => {
-    if (!moveHd) return;
-    ids.forEach((id) => {
-      const m = db.media.find((x) => x.id === id);
-      if (m && m.files)
-        updateMedia(id, {
-          files: m.files.map((f) => ({ ...f, hard_drive_id: moveHd })),
-        });
-    });
-    setMoveOpen(false);
-    setMoveHd("");
-    onClear();
-  };
-
   const toggleTag = (gid) =>
     setTagSet((p) => {
       const n = new Set(p);
@@ -110,6 +106,13 @@ export function BulkActions({ selectedIds, onClear }) {
           <HardDrive className="h-3.5 w-3.5" /> Move
         </button>
         <button
+          onClick={() => setListOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:border-teal-400"
+          {...ro}
+        >
+          <Bookmark className="h-3.5 w-3.5" /> Add to watchlist
+        </button>
+        <button
           onClick={() => setFetchOpen(true)}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm text-slate-600 dark:text-slate-300 hover:border-teal-400"
           {...ro}
@@ -130,6 +133,21 @@ export function BulkActions({ selectedIds, onClear }) {
           <X className="h-4 w-4" /> Clear
         </button>
       </div>
+
+      {listOpen && (
+        <AddToListDialog
+          ids={ids}
+          onClose={() => setListOpen(false)}
+          onDone={onClear}
+        />
+      )}
+      {moveOpen && (
+        <MoveDialog
+          ids={ids}
+          onClose={() => setMoveOpen(false)}
+          onDone={onClear}
+        />
+      )}
 
       {fetchOpen && (
         <BulkFetchModal ids={ids} onClose={() => setFetchOpen(false)} />
@@ -222,46 +240,6 @@ export function BulkActions({ selectedIds, onClear }) {
               className="rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 text-sm font-medium"
             >
               Apply
-            </button>
-          </div>
-        </Modal>
-      )}
-
-      {moveOpen && (
-        <Modal
-          title={`Move ${count} item${count > 1 ? "s" : ""}`}
-          onClose={() => setMoveOpen(false)}
-        >
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">
-            Move all files of the selected titles to a hard drive.
-          </p>
-          <Field label="Destination Hard Drive">
-            <select
-              value={moveHd}
-              onChange={(e) => setMoveHd(e.target.value)}
-              className="input"
-            >
-              <option value="">— Select drive —</option>
-              {db.hardDrives.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.label} — {h.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div className="flex justify-end gap-2 pt-4">
-            <button
-              onClick={() => setMoveOpen(false)}
-              className="rounded-lg border border-border px-4 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={applyMove}
-              disabled={!moveHd}
-              className="rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 text-sm font-medium"
-            >
-              Move
             </button>
           </div>
         </Modal>

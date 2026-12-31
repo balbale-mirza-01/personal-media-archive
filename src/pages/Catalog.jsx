@@ -19,6 +19,8 @@ import { ImportDialog } from "@/components/ImportDialog";
 import { BulkActions } from "@/components/BulkActions";
 import { fullName } from "@/lib/store";
 import { SUBTITLE_FILTERS, matchesSubtitleFilter } from "@/lib/subtitles";
+import { extraCopies, plannedCsv } from "@/lib/copies";
+import { parseRating, parseVotes, parseYears } from "@/lib/numberFilters";
 import {
   AVAILABILITY,
   availability,
@@ -40,7 +42,18 @@ const ALL_FILTERS = {
   subtitle: "all",
   person: "all",
   mpa: "all",
+  year: "all",
+  rating: "all",
+  votes: "all",
+  copies: "all",
+  plan: "all",
 };
+
+const PLANS = [
+  { value: "any", label: "Move or delete" },
+  { value: "move", label: "To move" },
+  { value: "delete", label: "To delete" },
+];
 
 function fromParams(sp) {
   return {
@@ -57,6 +70,11 @@ function fromParams(sp) {
     quality: sp.get("quality") || "all",
     mpa: sp.get("mpa") || "all",
     person: sp.get("person") || "all",
+    year: sp.get("year") || "all",
+    rating: sp.get("rating") || "all",
+    votes: sp.get("votes") || "all",
+    copies: sp.get("copies") === "extra" ? "extra" : "all",
+    plan: PLANS.some((p) => p.value === sp.get("plan")) ? sp.get("plan") : "all",
     subtitle: SUBTITLE_FILTERS.some((f) => f.value === sp.get("sub"))
       ? sp.get("sub")
       : "all",
@@ -124,6 +142,9 @@ export default function Catalog({ type }) {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    const years = parseYears(filters.year);
+    const rating = parseRating(filters.rating);
+    const votes = parseVotes(filters.votes);
     return db.media.filter((m) => {
       if (q) {
         const hay =
@@ -174,24 +195,44 @@ export default function Catalog({ type }) {
         !matchesSubtitleFilter(m, filters.subtitle)
       )
         return false;
+      if (
+        years &&
+        !(m.release_year >= years.from && m.release_year <= years.to)
+      )
+        return false;
+      if (rating !== null && !(m.imdb_rating >= rating)) return false;
+      if (votes !== null && !(m.imdb_votes >= votes)) return false;
+      if (filters.copies !== "all" && !extraCopies(m).length) return false;
+      if (filters.plan !== "all") {
+        const wanted = (f) =>
+          (filters.plan !== "move" && f.to_delete) ||
+          (filters.plan !== "delete" && !!f.move_to);
+        if (!(m.files || []).some(wanted)) return false;
+      }
       return true;
     });
   }, [db.media, search, filters]);
 
-  const exportProcurement = () => {
-    const { count, csv } = procurementCsv(filtered);
-    if (!count) {
-      alert("Every title shown here is complete: there is nothing to procure.");
-      return;
-    }
+  const download = (name, csv) => {
     const url = URL.createObjectURL(
       new Blob([csv], { type: "text/csv;charset=utf-8" }),
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `procurement-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`;
     link.click();
     URL.revokeObjectURL(url);
+  };
+  const exportProcurement = () => {
+    const { count, csv } = procurementCsv(filtered);
+    if (count) download("procurement", csv);
+    else
+      alert("Every title shown here is complete: there is nothing to procure.");
+  };
+  const exportPlanned = () => {
+    const { count, csv } = plannedCsv(filtered, db.hardDrives);
+    if (count) download("planned-actions", csv);
+    else alert("No file of the titles shown here is marked to move or delete.");
   };
 
   const setF = (key, value) => setParams({ [PARAMS[key] || key]: value });
@@ -446,6 +487,42 @@ export default function Catalog({ type }) {
                 ...db.persons.map((p) => ({ value: p.id, label: fullName(p) })),
               ]}
             />
+            <FilterSelect
+              label="Copies"
+              value={filters.copies}
+              onChange={(v) => setF("copies", v)}
+              options={[
+                { value: "all", label: "All" },
+                { value: "extra", label: "Has extra copies" },
+              ]}
+            />
+            <FilterSelect
+              label="Planned actions"
+              value={filters.plan}
+              onChange={(v) => setF("plan", v)}
+              options={[{ value: "all", label: "All" }, ...PLANS]}
+            />
+            <FilterInput
+              label="Year or range"
+              placeholder="2025 or 2020-2026"
+              value={filters.year}
+              onChange={(v) => setF("year", v)}
+              parse={parseYears}
+            />
+            <FilterInput
+              label="IMDb rating ≥"
+              placeholder="7.5"
+              value={filters.rating}
+              onChange={(v) => setF("rating", v)}
+              parse={parseRating}
+            />
+            <FilterInput
+              label="IMDb votes ≥"
+              placeholder="100000 or 100k"
+              value={filters.votes}
+              onChange={(v) => setF("votes", v)}
+              parse={parseVotes}
+            />
           </div>
         </div>
       )}
@@ -482,6 +559,13 @@ export default function Catalog({ type }) {
               {selected.size} selected
             </span>
           )}
+          <button
+            onClick={exportPlanned}
+            className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600"
+            title="CSV of the files marked to move or delete, of the titles shown here"
+          >
+            <Download className="h-4 w-4" /> Planned actions
+          </button>
           <button
             onClick={exportProcurement}
             className="inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-teal-600"
@@ -566,6 +650,28 @@ export default function Catalog({ type }) {
 
       {importOpen && <ImportDialog onClose={() => setImportOpen(false)} />}
     </div>
+  );
+}
+
+function FilterInput({ label, value, onChange, placeholder, parse }) {
+  const text = value === "all" ? "" : value;
+  const unread = text.trim() && parse(text) === null;
+  return (
+    <label className="block">
+      <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
+        {label}
+      </span>
+      <input
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        aria-invalid={!!unread}
+        className={cn(
+          "w-full rounded-lg border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-teal-500/40",
+          unread ? "border-amber-400" : "border-border",
+        )}
+      />
+    </label>
   );
 }
 

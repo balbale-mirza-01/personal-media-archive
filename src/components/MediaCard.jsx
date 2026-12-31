@@ -10,6 +10,7 @@ import {
   AvailabilityBadge,
   TagBadge,
 } from "./Badge";
+import { PlanBadges } from "./PlanBadges";
 import { RatingPill } from "./Stars";
 import { SubtitleBadges } from "./Subtitles";
 import { seriesProgress, formatFileSize } from "@/lib/store";
@@ -138,6 +139,7 @@ export function MediaCard({
         </td>
         <td className="px-2 whitespace-nowrap">
           <AvailabilityBadge media={media} />
+          <PlanBadges media={media} />
         </td>
         <td className="py-3 pl-2 pr-4 text-right text-slate-500 dark:text-slate-400 text-sm">
           {progress
@@ -235,6 +237,7 @@ export function MediaCard({
           to={`/catalog?status=${media.watch_status}`}
         />
         <AvailabilityBadge media={media} />
+        <PlanBadges media={media} />
         <WatchlistBadges media={media} />
         {itemTags.map((t) => (
           <TagBadge key={t.id} name={t.name} to={`/catalog?tag=${t.id}`} />

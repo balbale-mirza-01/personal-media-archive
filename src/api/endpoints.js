@@ -32,8 +32,10 @@ export const mediaApi = {
     api.post("/media-items/bulk-add-genres/", { ids, genre_ids }),
   bulkAddTags: (ids, tag_ids) =>
     api.post("/media-items/bulk-add-tags/", { ids, tag_ids }),
-  bulkMoveFiles: (ids, hard_drive_id) =>
-    api.post("/media-items/bulk-move-files/", { ids, hard_drive_id }),
+  planMove: (ids, hard_drive_id) =>
+    api.post("/media-items/plan-move/", { ids, hard_drive_id }),
+  markFiles: (file_ids, changes) =>
+    api.post("/media-items/mark-files/", { file_ids, ...changes }),
   subtitleTick: (id, payload) =>
     api.post(`/media-items/${id}/subtitle-tick/`, payload),
   toggleWatch: (id) => api.post(`/media-items/${id}/toggle-watch/`, {}),
@@ -47,6 +49,10 @@ export const watchlistApi = {
   create: (name) => api.post("/watchlists/", { name }),
   rename: (id, name) => api.patch(`/watchlists/${id}/`, { name }),
   remove: (id) => api.del(`/watchlists/${id}/`),
+  add: (id, media_ids) => api.post(`/watchlists/${id}/add/`, { media_ids }),
+  matchLine: (line, search) =>
+    api.post("/watchlists/match-line/", { line, search }),
+  addLines: (id, rows) => api.post(`/watchlists/${id}/add-lines/`, { rows }),
 };
 
 export const genreApi = {

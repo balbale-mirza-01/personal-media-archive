@@ -367,6 +367,12 @@ class MediaFile(TimestampedModel):
     # What the user said, per language: {"fa": true}. A scan never changes it.
     subtitle_ticks = models.JSONField(default=dict, blank=True)
     missing_since = models.DateTimeField(null=True, blank=True)
+    # What the user plans to do by hand. The app never moves or deletes the
+    # file itself: a later scan sees that it was done and updates the record.
+    move_to = models.ForeignKey(
+        HardDrive, null=True, blank=True, on_delete=models.SET_NULL, related_name="incoming"
+    )
+    to_delete = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["part_number", "file_name"]

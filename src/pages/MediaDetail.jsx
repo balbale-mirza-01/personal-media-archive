@@ -15,6 +15,7 @@ import {
   Save,
   Tag,
   Shapes,
+  HardDrive,
 } from "lucide-react";
 import { MediaFormModal } from "@/components/MediaFormModal";
 import { useStore } from "@/lib/StoreContext";
@@ -23,6 +24,8 @@ import { useReadOnly } from "@/lib/useReadOnly";
 import { SeriesSection } from "@/components/SeriesSection";
 import { SubtitleBadges } from "@/components/Subtitles";
 import { FilesTab } from "@/components/FilesTab";
+import { MoveDialog } from "@/components/MoveDialog";
+import { PlanBadges } from "@/components/PlanBadges";
 import {
   WatchlistAddButton,
   WatchlistToggles,
@@ -58,6 +61,7 @@ export default function MediaDetail() {
   const { readOnly, ro } = useReadOnly();
   const [tab, setTab] = useState("Overview");
   const [editing, setEditing] = useState(false);
+  const [moving, setMoving] = useState(false);
   const media = db.media.find((m) => m.id === id);
   const previous = previousPage();
   // Opened directly (a bookmark, a new tab): the list of this kind of title.
@@ -108,6 +112,15 @@ export default function MediaDetail() {
         <div className="flex flex-wrap items-center gap-3">
           <WatchlistAddButton media={media} />
           <FetchDetailsButton media={media} />
+          {media.files?.length > 0 && (
+            <button
+              onClick={() => setMoving(true)}
+              className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-teal-500 transition-colors"
+              {...ro}
+            >
+              <HardDrive className="h-4 w-4" /> Move
+            </button>
+          )}
           <button
             onClick={() => setEditing(true)}
             className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-teal-500 transition-colors"
@@ -191,6 +204,7 @@ export default function MediaDetail() {
                 to={`/catalog?status=${media.watch_status}`}
               />
               <AvailabilityBadge media={media} />
+              <PlanBadges media={media} />
               <WatchlistBadges media={media} />
               {primaryFile && (
                 <HardDriveBadge
@@ -269,12 +283,18 @@ export default function MediaDetail() {
         ))}
       </div>
 
-      {tab === "Overview" && <OverviewTab media={media} db={db} />}
+      {tab === "Overview" && (
+        <OverviewTab key={media.id} media={media} db={db} />
+      )}
       {tab === "Parents Guide" && (
         <ParentsGuideTab media={media} updateMedia={updateMedia} />
       )}
       {tab === "Cast & Crew" && <CastCrewTab media={media} db={db} />}
       {tab === "Physical Files" && <FilesTab media={media} db={db} />}
+
+      {moving && (
+        <MoveDialog ids={[media.id]} onClose={() => setMoving(false)} />
+      )}
 
       {editing && (
         <MediaFormModal media={media} onClose={() => setEditing(false)} />
@@ -298,16 +318,7 @@ function OverviewTab({ media, db }) {
             </p>
           </div>
         )}
-        {media.notes && (
-          <div className="rounded-xl border border-border bg-card p-5">
-            <h3 className="font-semibold text-foreground mb-2">
-              Personal Notes
-            </h3>
-            <p className="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap">
-              {media.notes}
-            </p>
-          </div>
-        )}
+        <PersonalNote media={media} />
         {media.type === "series" && <SeriesSection media={media} />}
       </div>
       <div className="space-y-4">
@@ -372,6 +383,59 @@ function OverviewTab({ media, db }) {
             <DetailRow label="MPA Rating" value={media.mpa_rating} />
           </dl>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PersonalNote({ media }) {
+  const { updateMedia } = useStore();
+  const { readOnly, ro } = useReadOnly();
+  const [text, setText] = useState(media.notes || "");
+  const [base, setBase] = useState(media.notes || "");
+  const [state, setState] = useState("");
+  // Changed elsewhere (the Edit dialog): show that, not the old text.
+  if (base !== (media.notes || "")) {
+    setBase(media.notes || "");
+    setText(media.notes || "");
+  }
+  const changed = text !== (media.notes || "");
+  const save = async () => {
+    setState("Saving…");
+    try {
+      await updateMedia(media.id, { notes: text });
+      setState("Saved");
+    } catch (err) {
+      setState(`Not saved. ${err.message}`);
+    }
+  };
+  return (
+    <div className="rounded-xl border border-border bg-card p-5">
+      <h3 className="font-semibold text-foreground mb-3">Personal Note</h3>
+      <textarea
+        aria-label="Personal note"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          setState("");
+        }}
+        rows={4}
+        readOnly={readOnly}
+        placeholder="Your own note about this title…"
+        className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/40"
+      />
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          onClick={save}
+          className="inline-flex items-center gap-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white px-4 py-2 text-sm font-medium"
+          {...ro}
+          disabled={ro.disabled || !changed}
+        >
+          <Save className="h-4 w-4" /> Save note
+        </button>
+        <span role="status" className="text-xs text-slate-500">
+          {state}
+        </span>
       </div>
     </div>
   );

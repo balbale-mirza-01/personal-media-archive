@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/lib/StoreContext";
 import { useReadOnly } from "@/lib/useReadOnly";
+import { PasteListDialog } from "@/components/PasteListDialog";
 import { Modal, Field } from "@/pages/Genres";
 import { RatingPill } from "@/components/Stars";
 import {
@@ -62,6 +63,7 @@ export default function Watchlist() {
   const [adding, setAdding] = useState(false);
   const [editEntry, setEditEntry] = useState(null);
   const [naming, setNaming] = useState(null); // "new", a list, or null
+  const [pasting, setPasting] = useState(null); // {listId, text} or null
 
   const onList = useMemo(
     () =>
@@ -163,6 +165,14 @@ export default function Watchlist() {
               ))}
             </select>
           </div>
+          <button
+            onClick={() => setPasting({ listId, text: "" })}
+            title={ro.title}
+            disabled={!db.watchlists.length || ro.disabled}
+            className="inline-flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:border-teal-400 disabled:opacity-50"
+          >
+            Add from text
+          </button>
           <button
             onClick={() => setAdding(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white px-4 py-2.5 text-sm font-medium"
@@ -293,8 +303,18 @@ export default function Watchlist() {
       {naming && (
         <ListNameModal
           list={naming === "new" ? null : naming}
-          onSaved={(id) => setParam("list", id)}
+          onSaved={(id, text) => {
+            setParam("list", id);
+            if (text?.trim()) setPasting({ listId: id, text });
+          }}
           onClose={() => setNaming(null)}
+        />
+      )}
+      {pasting && (
+        <PasteListDialog
+          listId={pasting.listId}
+          initialText={pasting.text}
+          onClose={() => setPasting(null)}
         />
       )}
       {adding && (
@@ -310,6 +330,7 @@ export default function Watchlist() {
 function ListNameModal({ list, onSaved, onClose }) {
   const { addWatchlist, renameWatchlist } = useStore();
   const [name, setName] = useState(list?.name || "");
+  const [titles, setTitles] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -318,7 +339,7 @@ function ListNameModal({ list, onSaved, onClose }) {
     setBusy(true);
     try {
       if (list) await renameWatchlist(list.id, name);
-      else onSaved((await addWatchlist(name)).id);
+      else onSaved((await addWatchlist(name)).id, titles);
       onClose();
     } catch (err) {
       setError([].concat(err.payload?.name || err.message).join(" "));
@@ -339,6 +360,17 @@ function ListNameModal({ list, onSaved, onClose }) {
             className="input"
           />
         </Field>
+        {!list && (
+          <Field label="Titles (optional, one title or IMDb id per line)">
+            <textarea
+              value={titles}
+              onChange={(e) => setTitles(e.target.value)}
+              rows={5}
+              className="input font-mono"
+              placeholder="You review the matches on the next screen"
+            />
+          </Field>
+        )}
         {error && (
           <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>
         )}

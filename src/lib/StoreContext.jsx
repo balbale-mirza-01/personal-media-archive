@@ -704,27 +704,70 @@ export function StoreProvider({ children }) {
     },
     [update],
   );
-  const bulkMoveFiles = useCallback(
+  // Marks only: a scan of the target drive moves the records.
+  const planMove = useCallback(
     async (ids, hardDriveId) => {
       assertWritable();
-      await mediaApi.bulkMoveFiles(ids, Number(hardDriveId));
+      const target = hardDriveId ? String(hardDriveId) : null;
+      const res = await mediaApi.planMove(ids, target && Number(target));
       update((d) => {
         d.media = d.media.map((m) =>
           ids.includes(m.id)
             ? {
                 ...m,
-                files: (m.files || []).map((f) => ({
-                  ...f,
-                  hard_drive_id: String(hardDriveId),
-                })),
+                files: (m.files || []).map((f) => {
+                  if (!target || f.hard_drive_id === target)
+                    return { ...f, move_to: null };
+                  return f.hard_drive_id && !f.missing_since && !f.to_delete
+                    ? { ...f, move_to: target }
+                    : f;
+                }),
               }
             : m,
         );
         return d;
       });
+      return res;
     },
     [update],
   );
+
+  // changes: {to_delete: true|false} or {move_to: null}.
+  const markFiles = useCallback(
+    async (fileIds, changes) => {
+      assertWritable();
+      await mediaApi.markFiles(fileIds.map(Number), changes);
+      const local = changes.to_delete ? { ...changes, move_to: null } : changes;
+      update((d) => {
+        d.media = d.media.map((m) => ({
+          ...m,
+          files: (m.files || []).map((f) =>
+            fileIds.includes(f.id) ? { ...f, ...local } : f,
+          ),
+        }));
+        return d;
+      });
+    },
+    [update],
+  );
+
+  // Both reload: titles, their status and their lists can all change.
+  const addToWatchlist = useCallback(async (listId, mediaIds) => {
+    assertWritable();
+    const res = await watchlistApi.add(listId, mediaIds.map(Number));
+    setHydrateTick((x) => x + 1);
+    return res;
+  }, []);
+  const addLines = useCallback(async (listId, rows) => {
+    assertWritable();
+    const res = await watchlistApi.addLines(listId, rows);
+    setHydrateTick((x) => x + 1);
+    return res;
+  }, []);
+  const matchLine = useCallback(async (line, search) => {
+    assertWritable();
+    return watchlistApi.matchLine(line, search);
+  }, []);
 
   const toggleWatch = useCallback(
     async (id) => {
@@ -878,7 +921,11 @@ export function StoreProvider({ children }) {
     bulkAddTags,
     bulkDeleteMedia,
     bulkAddGenres,
-    bulkMoveFiles,
+    planMove,
+    markFiles,
+    addToWatchlist,
+    addLines,
+    matchLine,
     bulkImportMedia,
     syncLocalFromBackend,
     // offline copy
