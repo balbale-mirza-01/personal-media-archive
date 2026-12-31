@@ -3,6 +3,9 @@
 ``scan`` only reads the disk. In the database it creates nothing: it marks
 tracked files that are gone (or back), follows a changed drive letter and
 follows a file renamed inside its title folder.
+A scan also finishes what the user planned and then did by hand: a file
+marked "move" that turns up on its target drive takes its record along, and
+the record of a file marked "to delete" goes once the file is gone.
 ``add`` creates the folder and file rows for the folders the user ticked.
 ``replace`` and ``forget`` act on what the user confirmed about missing files.
 
@@ -138,6 +141,9 @@ class Disk:
     subtitles: list = field(default_factory=list)  # subtitle file paths
     previous_scan: object = None
     renamed: list = field(default_factory=list)
+    moved: list = field(default_factory=list)
+    deleted: list = field(default_factory=list)
+    kept: list = field(default_factory=list)  # warnings about marked files
 
     def checked(self, path):
         """True when the scan really looked at ``path``."""
@@ -389,6 +395,125 @@ def _follow_renames(drive, disk):
     return renamed
 
 
+def _arrived(record, drive):
+    """What both kinds of planned move clear once the file is on ``drive``."""
+    if record.move_to_id == drive.id:
+        record.move_to = None
+
+
+def _still_there(record):
+    """True when the old drive is connected and the file is still on it."""
+    if not (record.hard_drive and record.relative_path):
+        return False
+    try:
+        root = library_path(record.hard_drive)
+    except drives.DriveError:
+        return False
+    return os.path.exists(_long(_absolute(Disk(root), record.relative_path)))
+
+
+def _confirm_moves(drive, disk):
+    """Files marked to move here that are now on this drive.
+
+    Name and size must agree (the name alone when no size was recorded), and
+    the pairing must be the only possible one.
+    """
+    waiting = list(MediaFile.objects.filter(move_to=drive, to_delete=False)
+                   .exclude(hard_drive=drive)
+                   .select_related("folder", "hard_drive", "media_item", "episode__season"))
+    if not waiting:
+        return
+    by_name = {}
+    for group, found in _untracked(drive, disk):
+        by_name.setdefault(found.name.casefold(), []).append((group, found))
+    pairs = [(record, group, found) for record in waiting
+             for group, found in by_name.get(_record_name(record), [])
+             if not record.file_size_bytes or record.file_size_bytes == found.size]
+    per_path, per_record = {}, {}
+    for record, _, found in pairs:
+        per_path[found.path] = per_path.get(found.path, 0) + 1
+        per_record[record.id] = per_record.get(record.id, 0) + 1
+    rows = {}
+    for record, group, found in pairs:
+        if per_path[found.path] != 1 or per_record[record.id] != 1:
+            continue
+        old_drive = record.hard_drive
+        note = {"from": record.file_path, "from_drive": old_drive.label if old_drive else "",
+                "to": found.path, "old_still_there": _still_there(record)}
+        # A file moved without its season folder keeps what was known.
+        if group.kind == "series":
+            if found.episode is None:
+                found.season, found.episode, found.last_episode = (
+                    record.season_number, record.episode_number, record.last_episode_number)
+            elif found.season is None and found.episode == record.episode_number:
+                found.season = record.season_number
+        row = _folder_row(drive, group, [record])
+        _fill(record, found, group)
+        record.hard_drive, record.folder, record.move_to = drive, row, None
+        record.file_path = _absolute(disk, found.path)
+        record.save()
+        rows[row.id] = row
+        disk.moved.append(note)
+    for row in rows.values():
+        _link(row)
+
+
+def _delete_records(records):
+    """Delete file records, and the placeholder episodes only they needed."""
+    needed = {}
+    for record in records:
+        if record.media_item:
+            needed.setdefault(record.media_item, set()).update(covered_keys([record]))
+    MediaFile.objects.filter(pk__in=[r.id for r in records]).delete()
+    for item, keys in needed.items():
+        prune(item, keys)
+
+
+def _confirm_deletions(drive, disk):
+    """The user deleted a file marked "to delete": its record goes too.
+
+    Not while the file may only have been renamed or put elsewhere: the record
+    stays when a file of its name or size is here without a record of its own,
+    or when part of the drive could not be read.
+    """
+    records = [r for r in _gone(drive) if r.to_delete]
+    # Added by hand and never seen by a scan: gone if nothing here is it.
+    records += MediaFile.objects.filter(
+        hard_drive=drive, to_delete=True, relative_path="").select_related(
+        "folder", "media_item", "episode__season")
+    if not records or not disk.tops or disk.unreadable:
+        return
+    names, sizes = set(), set()
+    for _, found in _untracked(drive, disk):
+        names.add(found.name.casefold())
+        sizes.add(found.size)
+    for skipped in disk.skipped:
+        names.add(skipped["path"].rsplit("/", 1)[-1].casefold())
+        try:
+            sizes.add(os.path.getsize(_long(_absolute(disk, skipped["path"]))))
+        except OSError:
+            pass
+    gone = []
+    for record in records:
+        name = _record_name(record)
+        if record.file_path and os.path.isabs(record.file_path) and os.path.exists(
+                _long(record.file_path)):
+            continue
+        if name in names or record.file_size_bytes in sizes:
+            disk.kept.append(
+                f"{record.file_path or record.file_name} is marked to delete, but a file "
+                "of the same name or size is still on this drive, so its record is kept.")
+            continue
+        if name:
+            gone.append(record)
+    if not gone:
+        return
+    disk.deleted = [{"path": r.relative_path or r.file_path or r.file_name} for r in gone]
+    folders = {r.folder_id for r in gone if r.folder_id}
+    _delete_records(gone)
+    MediaFolder.objects.filter(pk__in=folders, present=False, files=None).delete()
+
+
 def _replacements(drive, disk):
     """[(record, group, file)]: the same episode, in the same series folder,
     under another name and size. Only the user can say whether it is the same.
@@ -442,7 +567,7 @@ def _notes(group):
 def _report(drive, disk, since=None):
     """``since``: files that went missing before it are old news."""
     records = list(MediaFile.objects.filter(hard_drive=drive)
-                   .exclude(relative_path="").select_related("folder"))
+                   .exclude(relative_path="").select_related("folder", "move_to"))
     tracked = {r.relative_path.casefold() for r in records}
     known = _match_known(drive, disk)
     folders = {f.relative_path.casefold(): f
@@ -480,7 +605,8 @@ def _report(drive, disk, since=None):
             "size": r.file_size_bytes, "season": r.season_number,
             "episode": r.episode_number, "last_episode": r.last_episode_number,
             "status": "missing", "id": r.id,
-            "new_loss": since is None or r.missing_since >= since} for r in missing]
+            "new_loss": since is None or r.missing_since >= since,
+            "moving_to": r.move_to.label if r.move_to else ""} for r in missing]
         waiting = sum(f["status"] in ("new", "known") for f in files)
         if waiting:
             status = "new" if waiting == len(files) else "partial"
@@ -507,7 +633,7 @@ def _report(drive, disk, since=None):
     return {
         "items": items,
         "skipped": disk.skipped,
-        "warnings": warnings,
+        "warnings": warnings + disk.kept,
         "summary": {
             "folders": sum(1 for i in items if i["files"]),
             "files": sum(s != "missing" for s in statuses),
@@ -519,6 +645,8 @@ def _report(drive, disk, since=None):
             f.get("new_loss", False) for i in items for f in i["files"]),
         "since": since.isoformat() if since else None,
         "renamed": disk.renamed,
+        "moved": disk.moved,
+        "deleted": disk.deleted,
         "replacements": [{
             "id": record.id, "folder": group.name,
             "old": record.relative_path, "old_size": record.file_size_bytes,
@@ -533,7 +661,9 @@ def _start(drive):
     disk = read_disk(library_path(drive))
     disk.previous_scan = drive.last_scan_at
     _sync_known(drive, disk)
+    _confirm_moves(drive, disk)
     disk.renamed = _follow_renames(drive, disk)
+    _confirm_deletions(drive, disk)
     subtitles.update(drive, disk)
     drive.last_scan_at = timezone.now()
     drive.save(update_fields=["last_scan_at", "updated_at"])
@@ -572,16 +702,13 @@ def forget(drive, ids=None):
     """Delete records of missing files (all of them without ``ids``).
 
     Only the database changes. A folder that is gone and has no file left goes
-    too; titles stay.
+    too; titles stay. "All of them" leaves out files waiting to be found on
+    the drive they are being moved to.
     """
-    records = [r for r in _gone(drive) if ids is None or r.id in ids]
-    needed, folders = {}, {r.folder_id for r in records if r.folder_id}
-    for record in records:
-        if record.media_item:
-            needed.setdefault(record.media_item, set()).update(covered_keys([record]))
-    MediaFile.objects.filter(pk__in=[r.id for r in records]).delete()
-    for item, keys in needed.items():
-        prune(item, keys)
+    records = [r for r in _gone(drive)
+               if (r.id in ids if ids is not None else not r.move_to_id)]
+    folders = {r.folder_id for r in records if r.folder_id}
+    _delete_records(records)
     empty = MediaFolder.objects.filter(drive=drive, present=False, files=None)
     if ids is not None:
         empty = empty.filter(pk__in=folders)
@@ -693,6 +820,7 @@ def add(drive, paths, since=None):
                 added += 1
             _fill(record, found, group)
             record.hard_drive = drive
+            _arrived(record, drive)
             record.folder = row
             record.file_path = _absolute(disk, found.path)
             record.save()

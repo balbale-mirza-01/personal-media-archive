@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Check, Copy, FileVideo, Folder, Layers } from "lucide-react";
 import { Badge, HardDriveBadge } from "@/components/Badge";
 import { SubtitleToggles } from "@/components/Subtitles";
+import { extraCopies, keepPlan } from "@/lib/copies";
 import { groupFiles } from "@/lib/fileGroups";
 import { formatFileSize } from "@/lib/store";
 import { useStore } from "@/lib/StoreContext";
@@ -11,6 +12,10 @@ import { cn } from "@/lib/utils";
 
 export function FilesTab({ media, db }) {
   const groups = groupFiles(media.files || []);
+  const copies = extraCopies(media);
+  const twice = new Set(
+    copies.flatMap((g) => g.versions.flatMap((v) => v.files.map((f) => f.id))),
+  );
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
       <div className="px-5 py-4 border-b border-border flex items-center gap-2">
@@ -20,12 +25,26 @@ export function FilesTab({ media, db }) {
           {media.files?.length || 0} file(s)
         </span>
       </div>
+      {copies.length > 0 && (
+        <p className="border-b border-border bg-violet-50 dark:bg-violet-500/10 px-5 py-2.5 text-sm text-violet-800 dark:text-violet-300">
+          Held more than once:{" "}
+          {[
+            ...new Set(
+              copies.map((g) => (g.label === "film" ? "this film" : g.label)),
+            ),
+          ].join(", ")}
+          . Press &quot;Keep this one&quot; on the copy you want; the others are
+          marked &quot;To delete&quot;. You delete them yourself, then scan the
+          drive.
+        </p>
+      )}
       {groups.length ? (
         groups.map((group) => (
           <FolderGroup
             key={group.key}
             group={group}
-            mediaId={media.id}
+            media={media}
+            twice={twice}
             drive={db.hardDrives.find((h) => h.id === group.driveId)}
           />
         ))
@@ -38,7 +57,7 @@ export function FilesTab({ media, db }) {
   );
 }
 
-function FolderGroup({ group, mediaId, drive }) {
+function FolderGroup({ group, media, twice, drive }) {
   const { readOnly } = useReadOnly();
   return (
     <section className="border-b border-border last:border-0">
@@ -63,14 +82,20 @@ function FolderGroup({ group, mediaId, drive }) {
       </div>
       <ul className="divide-y divide-border">
         {group.files.map(({ file, name }) => (
-          <FileRow key={file.id} file={file} name={name} mediaId={mediaId} />
+          <FileRow
+            key={file.id}
+            file={file}
+            name={name}
+            media={media}
+            twice={twice.has(file.id)}
+          />
         ))}
       </ul>
     </section>
   );
 }
 
-function FileRow({ file, name, mediaId }) {
+function FileRow({ file, name, media, twice }) {
   const Icon = file.is_multi_part ? Layers : FileVideo;
   return (
     <li className="flex items-start gap-3 px-5 py-3">
@@ -89,7 +114,8 @@ function FileRow({ file, name, mediaId }) {
           )}
           {file.missing_since && <Badge tone="rose">Missing</Badge>}
           {file.missing_since && file.hard_drive_id && <Forget file={file} />}
-          <SubtitleToggles mediaId={mediaId} files={[file]} />
+          <PlanControls file={file} media={media} twice={twice} />
+          <SubtitleToggles mediaId={media.id} files={[file]} />
           <span className="ml-auto whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
             {formatFileSize(file.file_size)}
           </span>
@@ -109,6 +135,86 @@ function FileRow({ file, name, mediaId }) {
         )}
       </div>
     </li>
+  );
+}
+
+const SMALL =
+  "rounded-md border border-border px-2 py-0.5 text-xs font-medium text-slate-500";
+
+// What is planned for one file, and the buttons to change it.
+function PlanControls({ file, media, twice }) {
+  const { db, markFiles } = useStore();
+  const { readOnly } = useReadOnly();
+  const [error, setError] = useState("");
+  const target = db.hardDrives.find((h) => h.id === file.move_to)?.label;
+
+  const mark = async (ids, changes) => {
+    setError("");
+    try {
+      await markFiles(ids, changes);
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    }
+  };
+
+  const keep = async () => {
+    const plan = keepPlan(media, file.id);
+    const names = (files) =>
+      files.map((f) => `• ${f.file_path || f.file_name}`).join("\n");
+    let text = `Keep:\n${names(plan.keep)}`;
+    if (plan.remove.length)
+      text += `\n\nMark "To delete":\n${names(plan.remove)}`;
+    if (plan.left.length)
+      text += `\n\nLeft alone, because they also hold something the kept copy does not:\n${names(plan.left)}`;
+    if (!plan.remove.length) return alert(text);
+    if (!confirm(`${text}\n\nNothing on the disk changes now.`)) return;
+    const kept = plan.keep.filter((f) => f.to_delete).map((f) => f.id);
+    if (kept.length && !(await mark(kept, { to_delete: false }))) return;
+    await mark(
+      plan.remove.map((f) => f.id),
+      { to_delete: true },
+    );
+  };
+
+  return (
+    <>
+      {file.to_delete && <Badge tone="rose">To delete</Badge>}
+      {file.move_to && <Badge tone="amber">Move to {target}</Badge>}
+      {!readOnly && (
+        <>
+          {twice && !file.to_delete && (
+            <button
+              type="button"
+              onClick={keep}
+              className={cn(SMALL, "hover:border-teal-400")}
+            >
+              Keep this one
+            </button>
+          )}
+          {file.move_to && (
+            <button
+              type="button"
+              onClick={() => mark([file.id], { move_to: null })}
+              className={cn(SMALL, "hover:border-teal-400")}
+            >
+              Cancel move
+            </button>
+          )}
+          {(file.to_delete || !file.missing_since) && (
+            <button
+              type="button"
+              onClick={() => mark([file.id], { to_delete: !file.to_delete })}
+              className={cn(SMALL, "hover:border-rose-400")}
+            >
+              {file.to_delete ? "Do not delete" : "Mark to delete"}
+            </button>
+          )}
+        </>
+      )}
+      {error && <span className="text-xs text-rose-600">{error}</span>}
+    </>
   );
 }
 

@@ -13,7 +13,9 @@ from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
-from . import drives, episodes, fetch_queue, library_scan, match_queue, rename, subtitles, volumes
+from . import (
+    drives, episodes, fetch_queue, library_scan, match_queue, rename, subtitles, volumes, watchlist_text,
+)
 from .bulk_import import import_row
 from .bulk_match import bulk_match_lines
 from .episodes import link_series
@@ -471,6 +473,36 @@ class WatchlistViewSet(viewsets.ModelViewSet):
     serializer_class = WatchlistSerializer
     permission_classes = [IsAuthenticated]
 
+    @action(detail=True, methods=["post"])
+    def add(self, request, pk=None):
+        """Put several titles on the list at once."""
+        ids = request.data.get("media_ids")
+        if not isinstance(ids, list):
+            return _bad_request("Send media_ids as a list.")
+        with transaction.atomic():
+            added = watchlist_text.add_items(
+                self.get_object(), MediaItem.objects.filter(id__in=ids))
+        return Response({"added": added})
+
+    @action(detail=False, methods=["post"], url_path="match-line")
+    def match_line(self, request):
+        """What one line of a pasted list stands for. Nothing is saved."""
+        line = str(request.data.get("line") or "").strip()[:300]
+        if not line:
+            return _bad_request("The line is empty.")
+        return Response(watchlist_text.match_line(line, bool(request.data.get("search", True))))
+
+    @action(detail=True, methods=["post"], url_path="add-lines")
+    def add_lines(self, request, pk=None):
+        """Put the reviewed lines on the list, making placeholders as needed."""
+        rows = request.data.get("rows")
+        if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+            return _bad_request("Send rows as a list.")
+        try:
+            return Response(watchlist_text.add_rows(self.get_object(), rows))
+        except watchlist_text.RowError as exc:
+            return _bad_request(str(exc))
+
 
 class EpisodeActionMixin:
     """Extra write actions used by the SeriesTree accordion UI."""
@@ -667,18 +699,50 @@ class MediaItemViewSet(viewsets.ModelViewSet):
             it.tags.add(*tag_ids)
         return Response({"updated": items.count()})
 
-    @action(detail=False, methods=["post"], url_path="bulk-move-files")
-    def bulk_move_files(self, request):
+    @action(detail=False, methods=["post"], url_path="plan-move")
+    def plan_move(self, request):
+        """Mark the titles' files to be moved to a drive (null cancels).
+
+        Nothing moves: the records change when a scan of the target drive
+        finds the files the user moved by hand.
+        """
         ids = request.data.get("ids", [])
         target = request.data.get("hard_drive_id")
-        drive = HardDrive.objects.filter(id=target).first()
-
-        # A file given another drive by hand no longer matches what was scanned.
+        drive = None
+        if target not in (None, ""):
+            drive = HardDrive.objects.filter(id=target).first()
+            if not drive:
+                return _bad_request("That drive does not exist.")
         files = MediaFile.objects.filter(media_item_id__in=ids)
-        updated = files.exclude(hard_drive=drive).update(
-            hard_drive=drive, folder=None, relative_path="", missing_since=None,
-            subtitle_files=[])
-        return Response({"moved": updated})
+        if drive is None:
+            return Response({"cancelled": files.exclude(move_to=None).update(move_to=None)})
+        already = files.filter(hard_drive=drive)
+        count = already.count()
+        already.update(move_to=None)
+        rest = files.exclude(hard_drive=drive)
+        movable = rest.filter(
+            hard_drive__isnull=False, missing_since__isnull=True, to_delete=False)
+        skipped = rest.count() - movable.count()
+        return Response({"planned": movable.update(move_to=drive),
+                         "already": count, "skipped": skipped})
+
+    @action(detail=False, methods=["post"], url_path="mark-files")
+    def mark_files(self, request):
+        """Set or clear "to delete" on files, or cancel their planned move."""
+        ids = request.data.get("file_ids", [])
+        files = MediaFile.objects.filter(id__in=ids)
+        changes = {}
+        if "to_delete" in request.data:
+            changes["to_delete"] = bool(request.data["to_delete"])
+            if changes["to_delete"]:
+                changes["move_to"] = None
+        if "move_to" in request.data:
+            if request.data["move_to"] is not None:
+                return _bad_request("Use plan-move to choose a drive.")
+            changes["move_to"] = None
+        if not changes:
+            return _bad_request("Nothing to change.")
+        return Response({"updated": files.update(**changes)})
 
     @action(detail=True, methods=["post"], url_path="toggle-watch")
     def toggle_watch(self, request, *args, **kwargs):

@@ -67,6 +67,28 @@ your list stays as it is.
 - **Forget** (here or on the title's **Physical Files** tab) deletes the record
   of a missing file, or of all of them on a drive. Nothing on the disk changes.
 
+### Extra copies and planned actions
+
+The app never moves or deletes a file on a disk. You plan it here, do it
+yourself, and a scan updates the records.
+
+- **Find extra copies:** in Catalog, set **Copies** to *Has extra copies*. A
+  film in parts counts as one copy. A series is listed when an episode is held
+  more than once.
+- **Keep one:** on the title's **Physical Files** tab press **Keep this one**.
+  Read the list it shows before you confirm: parts are recognised from names
+  such as `cd1`, `disc2` or `part 1`. **Mark to delete** works on one file.
+- **Move:** **Move** on a title page, or in the **Select** bar, marks the files
+  for another drive. Choose the drive they are on to cancel.
+- **Do it:** **Planned actions** downloads a CSV of the marked files with full
+  paths. Delete or move them yourself, keeping file names.
+- **Scan:** a scan of the target drive finds a moved file by name and size and
+  moves its record. A scan of the old drive removes the record of a file you
+  deleted. It keeps the record if a file of the same name or size is still on
+  that drive, or part of the drive cannot be read.
+- If you copied instead of moving, delete the old copy, or a later scan of the
+  old drive will show it as new.
+
 ## 3. Queue
 
 Each added folder must be matched to an IMDb title.
@@ -143,6 +165,12 @@ The **Availability** filter narrows the list. **Procurement list** downloads a
 CSV of the shown titles that are not complete. It can name missing episodes only
 for seasons whose episode list was fetched.
 
+### Filters
+
+**Year or range** takes `2025` or `2020-2026`; a series uses its first year.
+**IMDb rating ≥** and **IMDb votes ≥** (`100000` or `100k`) leave out titles
+without a value.
+
 ### Fetch details
 
 **Fetch details** (title page, or **Select** then **Fetch details**) gets a
@@ -156,6 +184,12 @@ On the **Watchlist** page, **New list** makes a list; open a list to rename or
 delete it. A title can be on several. Deleting a list keeps its titles in the
 catalog. Watched titles are hidden unless **Show watched** is ticked. In an
 import file, the **Watchlists** column takes names separated by `;`.
+
+**Add from text** (or the box in **New list**) takes one title or IMDb id per
+line. The catalog is searched first, then IMDb, with no token. Check each row,
+then add. A line not in the catalog becomes a new title without details; use
+**Fetch details** later. In Catalog, **Select** then **Add to watchlist** adds
+several titles.
 
 ### People
 

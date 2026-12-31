@@ -229,6 +229,8 @@ export function fileFromApi(f) {
     hard_drive_id: f.hard_drive_id != null ? String(f.hard_drive_id) : null,
     episode_id: f.episode != null ? String(f.episode) : null,
     missing_since: f.missing_since || null,
+    move_to: f.move_to != null ? String(f.move_to) : null,
+    to_delete: !!f.to_delete,
     season_number: f.season_number ?? null,
     episode_number: f.episode_number ?? null,
     last_episode_number: f.last_episode_number ?? null,

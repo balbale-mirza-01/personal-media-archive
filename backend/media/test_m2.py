@@ -123,12 +123,13 @@ class FileRowTests(ApiTestCase):
             MediaFile.objects.create(
                 hard_drive=self.drive, file_path="y", relative_path="Movies/One/one.mkv")
 
-    def test_moving_files_to_another_drive(self):
+    def test_planning_a_move_keeps_the_record_where_it_is(self):
         other = HardDrive.objects.create(label="HDD2")
-        self.client.post("/api/media-items/bulk-move-files/",
+        self.client.post("/api/media-items/plan-move/",
                          {"ids": [self.item.id], "hard_drive_id": other.id}, format="json")
         row = MediaFile.objects.get(pk=self.scanned.pk)
-        self.assertEqual((row.hard_drive, row.folder, row.relative_path), (other, None, ""))
+        self.assertEqual((row.hard_drive, row.folder, row.move_to),
+                         (self.drive, self.folder, other))
 
 
 class PersonTests(ApiTestCase):

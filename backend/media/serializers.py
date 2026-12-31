@@ -209,11 +209,11 @@ class MediaFileSerializer(serializers.ModelSerializer):
             "source", "codec", "version_tag", "is_multi_part", "part_number",
             "hard_drive_id", "episode", "missing_since",
             "season_number", "episode_number", "last_episode_number",
-            "subtitle_files", "subtitle_ticks", "subtitles",
+            "subtitle_files", "subtitle_ticks", "subtitles", "move_to", "to_delete",
         ]
         read_only_fields = [  # set by the drive scan and by their own actions
             "missing_since", "season_number", "episode_number", "last_episode_number",
-            "subtitle_files", "subtitle_ticks"]
+            "subtitle_files", "subtitle_ticks", "move_to", "to_delete"]
 
     def get_subtitles(self, obj):
         return subtitles.available(obj)
@@ -398,6 +398,7 @@ class MediaItemSerializer(serializers.ModelSerializer):
                 for name in ("hard_drive_id", "file_path"))
             if moved:  # edited by hand: the next scan has to find it again
                 row.folder, row.relative_path, row.missing_since = None, "", None
+                row.move_to = None
                 row.subtitle_files = []  # they were beside the old file
             for name, value in fields.items():
                 setattr(row, name, value)
